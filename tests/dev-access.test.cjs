@@ -127,7 +127,7 @@ test('admin chat requires live game membership, including after developer demoti
     const { context, state } = equipped();
     const broadcasts = [];
     let gameMember = false;
-    context.broadcastTrigger = (...args) => broadcasts.push(args);
+    context.notifyServer = (...args) => broadcasts.push(args);
     context.db.query = async () => gameMember ? [{ username: 'admin' }] : [];
     state.full = true;
     context.adminSendChat('developer');
@@ -140,9 +140,31 @@ test('admin chat requires live game membership, including after developer demoti
     context.adminSendChat(' game ');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(broadcasts.length, 1);
-    assert.equal(broadcasts[0][2], 'game');
+    assert.equal(broadcasts[0][3], 'game');
     gameMember = false;
     context.adminSendChat('revoked');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(broadcasts.length, 1);
+});
+
+test('admin chat only reaches current game members', async () => {
+    const received = [];
+    const members = ['sender', 'recipient'];
+    const connected = Object.fromEntries(['sender', 'recipient', 'developer'].map(username => [username, { triggerClient: (...args) => received.push([username, ...args]) }]));
+    const db = { query: async () => members.map(username => ({ username })) };
+    const core = vm.createContext({ db, console, getServerPlayer: username => connected[username] || null });
+    vm.runInContext(source, core);
+    core.adminDeliverGameChat('sender', 'Sender', 'hello');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(received.map(r => r[0]), ['sender', 'recipient']);
+    assert.equal(received[0][1], '_vpkg/admin-console/adminPlayer');
+    members.splice(1, 1);
+    received.length = 0;
+    core.adminDeliverGameChat('sender', 'Sender', 'again');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.deepEqual(received.map(r => r[0]), ['sender']);
+    members.length = 0;
+    core.adminDeliverGameChat('sender', 'Sender', 'revoked');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(received.length, 1);
 });

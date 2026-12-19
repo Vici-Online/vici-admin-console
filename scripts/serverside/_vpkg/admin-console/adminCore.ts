@@ -49,3 +49,14 @@ function onPlayerLogin(pl: ServerPlayer): Promise<void> {
             });
     });
 }
+
+// Send game chat only to currently connected game admins.
+function adminDeliverGameChat(username: string, sender: string, message: string): void {
+    db.query("SELECT username FROM admin_users").then((rows: DbRow[]) => {
+        if (!rows.some((row: DbRow) => String(row.username).toLowerCase() === username.toLowerCase())) return;
+        for (const row of rows) {
+            const target = getServerPlayer(row.username as string);
+            if (target) target.triggerClient("_vpkg/admin-console/adminPlayer", "adminChatReceive", sender, message);
+        }
+    });
+}
