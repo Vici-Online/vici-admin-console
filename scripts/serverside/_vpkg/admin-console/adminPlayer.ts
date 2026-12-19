@@ -65,7 +65,10 @@ function adminSendChat(text: string): void {
     const nickname: any = player.clientR?.nickname;
     const sender: string = (nickname && typeof nickname === "string")
         ? nickname : player.username;
-    broadcastTrigger("adminChatReceive", sender, msg);
+    db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", player.username)
+        .then((rows: DbRow[]) => {
+            if (rows.length > 0) broadcastTrigger("adminChatReceive", sender, msg);
+        });
 }
 
 // --- File Browser Triggers ---
@@ -180,7 +183,7 @@ function adminPermsRevoke(targetUser: string, permission: string): void {
 
 function npcSuperadminDenied(): boolean {
     if (gameSuperadmin) return false;
-    player.triggerClient("adminNpcDenied", "permission denied: /npc requires superadmin (files:rw:/)");
+    player.triggerClient("adminNpcDenied", "permission denied: /npc requires the game:npc role");
     return true;
 }
 

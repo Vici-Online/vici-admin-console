@@ -4,7 +4,8 @@ const { execFileSync } = require('node:child_process');
 const vm = require('node:vm');
 const path = require('node:path');
 
-const esbuild = process.env.ESBUILD_PATH || path.resolve(__dirname, '../../ViciOnlineSDL2-wt-admin-access/third_party/esbuild/esbuild');
+// Set ESBUILD_PATH to the esbuild executable, or put esbuild on PATH.
+const esbuild = process.env.ESBUILD_PATH || 'esbuild';
 const source = execFileSync(esbuild, [path.resolve(__dirname, '../scripts/serverside/_vpkg/admin-console/adminCore.ts')], { encoding: 'utf8' });
 
 test('boot and first login preserve game role without granting development access', async () => {
@@ -56,6 +57,7 @@ test('full access is required for grant changes and checked live', () => {
     const before = messages.length;
     context.adminPermsGrant('bob', 'files:rw:/allowed');
     assert.equal(messages.length, before);
+    state.fail = false;
     state.full = false;
     context.adminPermsGrant('bob', 'files:rw:/allowed');
     assert.equal(calls.length, 1);
@@ -118,4 +120,29 @@ test('game NPC role does not grant development management', async () => {
     assert.equal(messages.at(-1)[0], 'adminNpcCountResult');
     context.adminPermsGrant('bob', 'files:rw:/');
     assert.equal(calls.length, 0);
+});
+
+
+test('admin chat requires live game membership, including after developer demotion', async () => {
+    const { context, state } = equipped();
+    const broadcasts = [];
+    let gameMember = false;
+    context.broadcastTrigger = (...args) => broadcasts.push(args);
+    context.db.query = async () => gameMember ? [{ username: 'admin' }] : [];
+    state.full = true;
+    context.adminSendChat('developer');
+    await new Promise(resolve => setImmediate(resolve));
+    state.full = false;
+    context.adminSendChat('demoted');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(broadcasts.length, 0);
+    gameMember = true;
+    context.adminSendChat(' game ');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(broadcasts.length, 1);
+    assert.equal(broadcasts[0][2], 'game');
+    gameMember = false;
+    context.adminSendChat('revoked');
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(broadcasts.length, 1);
 });
