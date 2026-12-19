@@ -107,3 +107,15 @@ test('full developer is equipped and initialized without a game role', async () 
     equippedContext.adminNpcCount();
     assert.equal(messages.at(-1)[0], 'adminNpcDenied');
 });
+
+test('game NPC role does not grant development management', async () => {
+    const { context, calls, messages } = equipped();
+    context.db.query = async sql => sql.includes('SELECT permission') ? [{ permission: 'game:npc' }] : [{ username: 'game' }];
+    context.getNpcs = () => [];
+    context.onLoad(context.player);
+    await new Promise(resolve => setImmediate(resolve));
+    context.adminNpcCount();
+    assert.equal(messages.at(-1)[0], 'adminNpcCountResult');
+    context.adminPermsGrant('bob', 'files:rw:/');
+    assert.equal(calls.length, 0);
+});
