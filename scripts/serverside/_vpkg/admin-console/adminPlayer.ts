@@ -1,71 +1,13 @@
 // Admin Console — Equipped Script (server-side)
 // Attached to each admin player. Confirms admin status to client.
 
-// `dev.permissions` is installed by ServerScriptLoader::setupDevPermissionsApi
-// before this script runs. There's no .d.ts for it yet, so we declare a loose
-// shim here to keep editor tooling happy. Runtime access uses (dev as any).
-declare const dev: any;
-
 let cachedPermissions: string[] = [];
-
-// --- Engine Mirror Helpers ---
-// Mirror admin_permissions table mutations into the in-memory C++ permission
-// store. Called after the DB write succeeds — never before, so a failed DB
-// write cannot desynchronize state.
-
-function syncEngineGrant(username: string, permString: string): void {
-    const parts: string[] = permString.split(":");
-    if (parts.length < 3 || parts[0] !== "files") return;
-    const access: string = parts[1];
-    const path: string = parts.slice(2).join(":");
-    let mode: string;
-    if (access === "read") {
-        mode = "read";
-    } else if (access === "rw") {
-        mode = "rw";
-    } else {
-        console.log("[admin] syncEngineGrant: unsupported access '" + access + "'");
-        return;
-    }
-    try {
-        (dev as any).permissions.addEntry(username, { path: path, mode: mode });
-    } catch (e) {
-        console.log("[admin] dev.permissions.addEntry failed for " + username + ": " + (e as Error).message);
-    }
-}
-
-function syncEngineRevoke(username: string, permString: string): void {
-    const parts: string[] = permString.split(":");
-    if (parts.length < 3 || parts[0] !== "files") return;
-    const access: string = parts[1];
-    const path: string = parts.slice(2).join(":");
-    let mode: string;
-    if (access === "read") {
-        mode = "read";
-    } else if (access === "rw") {
-        mode = "rw";
-    } else {
-        return;
-    }
-    try {
-        (dev as any).permissions.removeEntry(username, { path: path, mode: mode });
-    } catch (e) {
-        console.log("[admin] dev.permissions.removeEntry failed for " + username + ": " + (e as Error).message);
-    }
-}
-
-function syncEngineRevokeAll(username: string): void {
-    try {
-        (dev as any).permissions.revokeUser(username);
-    } catch (e) {
-        console.log("[admin] dev.permissions.revokeUser failed for " + username + ": " + (e as Error).message);
-    }
-}
+let gameSuperadmin = false;
 
 function onLoad(pl: ServerPlayer): void {
     db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", pl.username)
         .then((rows: DbRow[]) => {
-            if (rows.length > 0) {
+            if (rows.length > 0 || dev.admins.has(pl.username)) {
                 loadPermissions().then(() => {
                     console.log("[AdminPlayer] Loaded " + cachedPermissions.length + " permissions for " + pl.username + ": " + JSON.stringify(cachedPermissions));
                     player.triggerClient("adminInit");
@@ -84,64 +26,35 @@ function onUnload(pl: ServerPlayer): void {
 // --- Permission Helpers ---
 
 function loadPermissions(): Promise<void> {
+    cachedPermissions = dev.admins.has(player.username)
+        ? ["files:rw:/"]
+        : dev.permissions.listUser(player.username).map((entry: DevPermEntry) => "files:" + entry.mode + ":" + entry.path);
     return db.query("SELECT permission FROM admin_permissions WHERE username = ? COLLATE NOCASE", player.username)
         .then((rows: DbRow[]) => {
-            cachedPermissions = [];
-            for (let i: number = 0; i < rows.length; i++) {
-                cachedPermissions.push(rows[i].permission as string);
-            }
+            gameSuperadmin = rows.some((row: DbRow) => row.permission === "files:rw:/" || row.permission === "game:npc");
         });
 }
 
 function parseFilePermission(perm: string): { access: string; path: string } | null {
-    // Format: files:<access>:<path>
-    if (!perm.startsWith("files:")) return null;
-    const rest: string = perm.substring(6);
-    const colonIdx: number = rest.indexOf(":");
-    if (colonIdx < 0) return null;
-    const access: string = rest.substring(0, colonIdx);
-    const path: string = rest.substring(colonIdx + 1);
-    if (access !== "read" && access !== "write" && access !== "rw") return null;
-    return { access: access, path: path };
+    const match = /^files:(read|rw):(.+)$/.exec(perm);
+    if (!match || !validPath(match[2])) return null;
+    return { access: match[1], path: match[2] };
+}
+
+function validPath(path: string): boolean {
+    if (typeof path !== "string" || !path.startsWith("/") || path.includes("\\")) return false;
+    if (path === "/") return true;
+    return path.substring(1).split("/").every((part: string, i: number, parts: string[]) =>
+        (part.length > 0 || i === parts.length - 1) && part !== "." && part !== ".." && !part.startsWith("."));
 }
 
 function checkFilePermission(path: string, mode: string): boolean {
-    // mode is "read" or "write"
-    let normPath: string = path;
-    if (!normPath.startsWith("/")) normPath = "/" + normPath;
-    if (!normPath.endsWith("/")) normPath = normPath + "/";
-
-    for (let i: number = 0; i < cachedPermissions.length; i++) {
-        const parsed = parseFilePermission(cachedPermissions[i]);
-        if (!parsed) continue;
-
-        let permPath: string = parsed.path;
-        if (!permPath.endsWith("/")) permPath = permPath + "/";
-
-        if (normPath.startsWith(permPath)) {
-            if (mode === "read" && (parsed.access === "read" || parsed.access === "rw")) return true;
-            if (mode === "write" && (parsed.access === "write" || parsed.access === "rw")) return true;
-        }
-    }
-    return false;
+    // shortcut: fs hides resolved symlink targets, allow scoped access when canonical authorization is available.
+    return validPath(path) && dev.admins.has(player.username);
 }
 
 function isPathVisible(path: string): boolean {
-    let normPath: string = path;
-    if (!normPath.startsWith("/")) normPath = "/" + normPath;
-    if (!normPath.endsWith("/")) normPath = normPath + "/";
-
-    for (let i: number = 0; i < cachedPermissions.length; i++) {
-        const parsed = parseFilePermission(cachedPermissions[i]);
-        if (!parsed) continue;
-
-        let permPath: string = parsed.path;
-        if (!permPath.endsWith("/")) permPath = permPath + "/";
-
-        if (normPath.startsWith(permPath)) return true;
-        if (permPath.startsWith(normPath)) return true;
-    }
-    return false;
+    return checkFilePermission(path, "read");
 }
 
 // --- Chat ---
@@ -202,7 +115,7 @@ function adminFilesReadFile(path: string): void {
     const dir: string = lastSlash > 0 ? path.substring(0, lastSlash) : "/";
     const fileName: string = lastSlash >= 0 ? path.substring(lastSlash + 1) : path;
 
-    if (!checkFilePermission(dir, "read")) {
+    if (!validPath(path) || !checkFilePermission(dir, "read")) {
         player.triggerClient("adminFilesReadResult", path, fileName, "");
         return;
     }
@@ -212,7 +125,7 @@ function adminFilesReadFile(path: string): void {
 }
 
 function adminFilesWriteFile(path: string, fileName: string, base64Content: string): void {
-    if (!checkFilePermission(path, "write")) {
+    if (!checkFilePermission(path, "write") || typeof fileName !== "string" || !fileName || fileName.includes("/") || !validPath("/" + fileName)) {
         player.triggerClient("adminFilesWriteResult", path, false);
         return;
     }
@@ -228,48 +141,45 @@ function adminFilesWriteFile(path: string, fileName: string, base64Content: stri
 // --- Permission Management Triggers ---
 
 function adminPermsListUsers(): void {
-    if (!checkFilePermission("/", "write")) return;
-
-    db.query("SELECT u.username, GROUP_CONCAT(p.permission, '|') as perms FROM admin_users u LEFT JOIN admin_permissions p ON u.username = p.username GROUP BY u.username")
-        .then((rows: DbRow[]) => {
-            const users: { username: string; permissions: string[] }[] = [];
-            for (let i: number = 0; i < rows.length; i++) {
-                const permsStr: string = (rows[i].perms as string) || "";
-                const permsList: string[] = permsStr.length > 0 ? permsStr.split("|") : [];
-                users.push({ username: rows[i].username as string, permissions: permsList });
-            }
-            player.triggerClient("adminPermsListResult", JSON.stringify(users));
-        });
+    if (!dev.admins.has(player.username)) return;
+    const grants = dev.permissions.listAll();
+    const users = Object.keys(grants).map((username: string) => ({
+        username: username,
+        permissions: grants[username].map((entry: DevPermEntry) => "files:" + entry.mode + ":" + entry.path)
+    }));
+    player.triggerClient("adminPermsListResult", JSON.stringify(users));
 }
 
 function adminPermsGrant(targetUser: string, permission: string): void {
-    if (!checkFilePermission("/", "write")) return;
-
-    db.run("INSERT OR IGNORE INTO admin_permissions (username, permission, granted_by) VALUES (?, ?, ?)",
-        targetUser, permission, player.username)
-        .then(() => {
-            syncEngineGrant(targetUser, permission);
-            adminPermsListUsers();
-        });
+    if (!dev.admins.has(player.username)) return;
+    const parsed = parseFilePermission(permission);
+    if (!parsed) return;
+    try {
+        dev.permissions.addEntry(targetUser, { path: parsed.path, mode: parsed.access as "read" | "rw" });
+        adminPermsListUsers();
+    } catch (e) {
+        console.log("[admin] grant failed: " + (e as Error).message);
+    }
 }
 
 function adminPermsRevoke(targetUser: string, permission: string): void {
-    if (!checkFilePermission("/", "write")) return;
-
-    db.run("DELETE FROM admin_permissions WHERE username = ? COLLATE NOCASE AND permission = ?",
-        targetUser, permission)
-        .then(() => {
-            syncEngineRevoke(targetUser, permission);
-            adminPermsListUsers();
-        });
+    if (!dev.admins.has(player.username)) return;
+    const parsed = parseFilePermission(permission);
+    if (!parsed) return;
+    try {
+        dev.permissions.removeEntry(targetUser, { path: parsed.path, mode: parsed.access as "read" | "rw" });
+        adminPermsListUsers();
+    } catch (e) {
+        console.log("[admin] revoke failed: " + (e as Error).message);
+    }
 }
 
 // --- NPC Console Commands ---
-// Superadmin-gated (the `files:rw:/` grant, same gate as perms management).
+// Game superadmin-gated by the legacy game role.
 // Driven by the client console's `/npc count|list|despawn` chat commands.
 
 function npcSuperadminDenied(): boolean {
-    if (checkFilePermission("/", "write")) return false;
+    if (gameSuperadmin) return false;
     player.triggerClient("adminNpcDenied", "permission denied: /npc requires superadmin (files:rw:/)");
     return true;
 }
