@@ -8,7 +8,7 @@ The Vici in-game admin console (F12): file browser, admin permissions, NPC tools
 
 From the VS Code extension (dev channel), as a devAdmin:
 
-    packages.install {name: "admin-console", source: "https://github.com/Vici-Online/vici-admin-console", tag: "v1.0.1"}
+    packages.install {name: "admin-console", source: "https://github.com/Vici-Online/vici-admin-console", tag: "v1.0.2"}
 
 The package registers its own root script (`_vpkg/admin-console/adminCore.ts`);
 do not add it to `serverOptions.json`. The install loads it on the running
