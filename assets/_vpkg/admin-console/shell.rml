@@ -15,7 +15,6 @@
             <!-- Tab bar -->
             <div id="adminTabs" class="admin-tabs flex flex-row">
                 <button id="tab-chat" class="admin-tab-active">Chat</button>
-                <button id="tab-files" class="admin-tab">Files</button>
                 <button id="tab-permissions" class="admin-tab">Permissions</button>
             </div>
 
@@ -27,17 +26,6 @@
                         <input id="chatInput" type="text" class="admin-chat-input flex-1" />
                         <button id="chatSendBtn" class="admin-chat-send-btn">Send</button>
                     </div>
-                </div>
-
-                <!-- Files tab -->
-                <div id="content-files" class="flex flex-col flex-1" style="display: none;">
-                    <div id="filesToolbar" class="admin-files-toolbar flex flex-row items-center gap-1">
-                        <button id="filesBackBtn" class="admin-files-nav-btn">&lt;</button>
-                        <span id="filesPath" class="admin-files-path flex-1">/</span>
-                        <button id="filesUploadBtn" class="admin-files-action-btn">Upload</button>
-                    </div>
-                    <div id="filesList" class="admin-files-list flex-1"></div>
-                    <div id="filesStatus" class="admin-files-status"></div>
                 </div>
 
                 <!-- Permissions tab -->

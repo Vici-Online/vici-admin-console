@@ -63,34 +63,7 @@ test('full access is required for grant changes and checked live', () => {
     assert.equal(calls.length, 1);
 });
 
-test('file handlers deny traversal, aliases and restricted access through symlinks', () => {
-    const { context, state, calls } = equipped();
-    for (const p of ['/allowed/../private', '/allowed//file', '/allowed/./file', '/allowed2/file', '/allowed/link/file']) context.adminFilesReadFile(p);
-    context.adminFilesWriteFile('/allowed', '../private', 'x');
-    assert.equal(calls.length, 0);
-    state.full = true;
-    context.adminFilesReadFile('/allowed/../private');
-    context.adminFilesWriteFile('/allowed', '../private', 'x');
-    assert.equal(calls.length, 0);
-    context.adminFilesReadFile('/allowed/file');
-    assert.equal(calls.length, 1);
-});
 
-test('permission snapshots and file access follow live grants and demotion', async () => {
-    const { context, state, calls, messages } = equipped();
-    context.adminFilesInit();
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(JSON.parse(messages.at(-1)[1]), ['files:rw:/allowed']);
-    state.entries = [];
-    context.adminFilesInit();
-    await new Promise(resolve => setImmediate(resolve));
-    assert.deepEqual(JSON.parse(messages.at(-1)[1]), []);
-    state.full = true;
-    context.adminFilesReadFile('/allowed/file');
-    state.full = false;
-    context.adminFilesReadFile('/allowed/file');
-    assert.equal(calls.length, 1);
-});
 
 test('full developer is equipped and initialized without a game role', async () => {
     const calls = [], messages = [];

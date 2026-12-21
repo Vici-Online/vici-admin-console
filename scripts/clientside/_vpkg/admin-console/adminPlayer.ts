@@ -30,12 +30,6 @@ let activeTab: string = "chat";
 // Chat state (client-local, not persisted)
 let chatMessages: { sender: string; text: string }[] = [];
 
-// File browser state
-let currentPath: string = "/";
-let filePermissions: string[] = [];
-let fileEntries: { name: string; isDirectory: boolean; size: number }[] = [];
-let filesInitialized: boolean = false;
-
 // Permissions management state
 let permsUsers: { username: string; permissions: string[] }[] = [];
 let permsInitialized: boolean = false;
@@ -162,9 +156,6 @@ function openConsole(): void {
         // Chat UI
         setupChat(doc);
 
-        // Files UI
-        setupFiles(doc);
-
         // Permissions UI
         setupPermissions(doc);
 
@@ -186,7 +177,7 @@ function closeConsole(): void {
 // --- Tab System ---
 
 function setupTabs(doc: RmlDocument): void {
-    const tabs: string[] = ["chat", "files", "permissions"];
+    const tabs: string[] = ["chat", "permissions"];
     for (let i: number = 0; i < tabs.length; i++) {
         const tabId: string = tabs[i];
         const btn: RmlElement | null = doc.getElementById("tab-" + tabId);
@@ -203,7 +194,7 @@ function switchTab(tabId: string): void {
     activeTab = tabId;
 
     // Update tab button styles
-    const tabs: string[] = ["chat", "files", "permissions"];
+    const tabs: string[] = ["chat", "permissions"];
     for (let i: number = 0; i < tabs.length; i++) {
         const btn: RmlElement | null = adminDoc.getElementById("tab-" + tabs[i]);
         const content: RmlElement | null = adminDoc.getElementById("content-" + tabs[i]);
@@ -213,12 +204,6 @@ function switchTab(tabId: string): void {
         if (content) {
             content.setProperty("display", tabs[i] === tabId ? "flex" : "none");
         }
-    }
-
-    // Lazy-load files on first switch
-    if (tabId === "files" && !filesInitialized) {
-        filesInitialized = true;
-        triggerServer("adminFilesListDir", currentPath);
     }
 
     // Lazy-load permissions on first switch
@@ -355,167 +340,6 @@ function renderChatMessages(): void {
     container.scrollTop = container.scrollHeight;
 }
 
-// --- File Browser ---
-
-function setupFiles(doc: RmlDocument): void {
-    const backBtn: RmlElement | null = doc.getElementById("filesBackBtn");
-    if (backBtn) {
-        backBtn.addEventListener("click", () => {
-            navigateBack();
-        });
-    }
-
-    const uploadBtn: RmlElement | null = doc.getElementById("filesUploadBtn");
-    if (uploadBtn) {
-        uploadBtn.addEventListener("click", () => {
-            uploadFile();
-        });
-    }
-}
-
-function getFileIcon(name: string, isDirectory: boolean): string {
-    if (isDirectory) return "icons/admin-icon-folder.png";
-    const lower: string = name.toLowerCase();
-    if (lower.endsWith(".ts") || lower.endsWith(".js")) return "icons/admin-icon-file-script.png";
-    if (lower.endsWith(".png") || lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
-        lower.endsWith(".gif") || lower.endsWith(".bmp")) return "icons/admin-icon-file-image.png";
-    return "icons/admin-icon-file.png";
-}
-
-function formatSize(bytes: number): string {
-    if (bytes < 1024) return bytes + " B";
-    if (bytes < 1024 * 1024) return Math.floor(bytes / 1024) + " KB";
-    return (Math.floor(bytes / 1024 / 1024 * 10) / 10) + " MB";
-}
-
-function renderFileList(): void {
-    if (!adminDoc) return;
-    const container: RmlElement | null = adminDoc.getElementById("filesList");
-    if (!container) return;
-
-    let rmlStr: string = "";
-
-    // Sort: directories first, then files, alphabetical
-    const dirs: { name: string; isDirectory: boolean; size: number }[] = [];
-    const files: { name: string; isDirectory: boolean; size: number }[] = [];
-    for (let i: number = 0; i < fileEntries.length; i++) {
-        if (fileEntries[i].isDirectory) dirs.push(fileEntries[i]);
-        else files.push(fileEntries[i]);
-    }
-    dirs.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-    files.sort((a, b) => a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
-    const sorted = dirs.concat(files);
-
-    for (let i: number = 0; i < sorted.length; i++) {
-        const entry = sorted[i];
-        const icon: string = getFileIcon(entry.name, entry.isDirectory);
-        const nameClass: string = entry.isDirectory ? "admin-files-name-dir" : "admin-files-name";
-        const sizeStr: string = entry.isDirectory ? "" : formatSize(entry.size);
-
-        rmlStr += '<div id="file-row-' + i + '" class="admin-files-row">'
-            + '<img class="admin-files-icon" src="' + icon + '" />'
-            + '<span class="' + nameClass + '">' + escapeRml(entry.name) + '</span>';
-        if (!entry.isDirectory) {
-            rmlStr += '<span class="admin-files-size">' + sizeStr + '</span>';
-        }
-        rmlStr += '</div>';
-    }
-
-    if (sorted.length === 0) {
-        rmlStr = '<div class="admin-files-row"><span class="admin-files-name admin-empty">Empty directory</span></div>';
-    }
-
-    container.innerRML = rmlStr;
-
-    // Attach click listeners
-    for (let i: number = 0; i < sorted.length; i++) {
-        const idx: number = i;
-        const row: RmlElement | null = adminDoc.getElementById("file-row-" + i);
-        if (row) {
-            row.addEventListener("click", () => {
-                onFileRowClick(sorted[idx]);
-            });
-        }
-    }
-
-    // Update path display
-    renderBreadcrumb();
-    setFilesStatus(sorted.length + " items");
-}
-
-function renderBreadcrumb(): void {
-    if (!adminDoc) return;
-    const pathEl: RmlElement | null = adminDoc.getElementById("filesPath");
-    if (!pathEl) return;
-
-    const parts: string[] = currentPath.split("/");
-    let rmlStr: string = '<span class="admin-files-path">/</span>';
-
-    let builtPath: string = "";
-    for (let i: number = 0; i < parts.length; i++) {
-        if (parts[i].length === 0) continue;
-        builtPath += "/" + parts[i];
-        rmlStr += '<span class="admin-files-path">' + escapeRml(parts[i]) + '/</span>';
-    }
-
-    pathEl.innerRML = rmlStr;
-}
-
-function onFileRowClick(entry: { name: string; isDirectory: boolean; size: number }): void {
-    if (entry.isDirectory) {
-        navigateTo(entry.name);
-    } else {
-        downloadFile(entry.name);
-    }
-}
-
-function navigateTo(dirName: string): void {
-    let newPath: string = currentPath;
-    if (!newPath.endsWith("/")) newPath += "/";
-    newPath += dirName;
-    currentPath = newPath;
-    setFilesStatus("Loading...");
-    triggerServer("adminFilesListDir", currentPath);
-}
-
-function navigateBack(): void {
-    if (currentPath === "/" || currentPath === "") return;
-    const lastSlash: number = currentPath.lastIndexOf("/");
-    if (lastSlash <= 0) {
-        currentPath = "/";
-    } else {
-        currentPath = currentPath.substring(0, lastSlash);
-    }
-    setFilesStatus("Loading...");
-    triggerServer("adminFilesListDir", currentPath);
-}
-
-function downloadFile(fileName: string): void {
-    let fullPath: string = currentPath;
-    if (!fullPath.endsWith("/")) fullPath += "/";
-    fullPath += fileName;
-    setFilesStatus("Downloading " + fileName + "...");
-    triggerServer("adminFilesReadFile", fullPath);
-}
-
-function uploadFile(): void {
-    const result = pickFile("All files", "*");
-    if (!result) {
-        setFilesStatus("Upload cancelled.");
-        return;
-    }
-    setFilesStatus("Uploading " + result.name + "...");
-    triggerServer("adminFilesWriteFile", currentPath, result.name, result.base64);
-}
-
-function setFilesStatus(msg: string): void {
-    if (!adminDoc) return;
-    const status: RmlElement | null = adminDoc.getElementById("filesStatus");
-    if (status) {
-        status.innerRML = escapeRml(msg);
-    }
-}
-
 // --- Permissions Management ---
 
 function setupPermissions(doc: RmlDocument): void {
@@ -607,39 +431,6 @@ function adminInit(): void {
 function adminChatReceive(sender: string, text: string): void {
     chatMessages.push({ sender: sender, text: text });
     renderChatMessages();
-}
-
-/** @trigger */
-function adminFilesPermissions(json: string): void {
-    filePermissions = JSON.parse(json);
-}
-
-function adminFilesListResult(path: string, entriesJson: string): void {
-    currentPath = path;
-    fileEntries = JSON.parse(entriesJson);
-    renderFileList();
-}
-
-function adminFilesReadResult(path: string, fileName: string, base64data: string): void {
-    if (!base64data || base64data.length === 0) {
-        setFilesStatus("Failed to download " + fileName);
-        return;
-    }
-    const success: boolean = saveFile(fileName, base64data);
-    if (success) {
-        setFilesStatus("Saved " + fileName);
-    } else {
-        setFilesStatus("Save cancelled or failed for " + fileName);
-    }
-}
-
-function adminFilesWriteResult(path: string, success: boolean): void {
-    if (success) {
-        setFilesStatus("Upload complete.");
-        triggerServer("adminFilesListDir", currentPath);
-    } else {
-        setFilesStatus("Upload failed — check permissions.");
-    }
 }
 
 function adminPermsListResult(json: string): void {

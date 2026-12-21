@@ -1,18 +1,13 @@
 // Admin Console — Equipped Script (server-side)
 // Attached to each admin player. Confirms admin status to client.
 
-let cachedPermissions: string[] = [];
 let gameSuperadmin = false;
 
 function onLoad(pl: ServerPlayer): void {
     db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", pl.username)
         .then((rows: DbRow[]) => {
             if (rows.length > 0 || dev.admins.has(pl.username)) {
-                loadPermissions().then(() => {
-                    console.log("[AdminPlayer] Loaded " + cachedPermissions.length + " permissions for " + pl.username + ": " + JSON.stringify(cachedPermissions));
-                    player.triggerClient("adminInit");
-                    player.triggerClient("adminFilesPermissions", JSON.stringify(cachedPermissions));
-                });
+                loadPermissions().then(() => player.triggerClient("adminInit"));
                 console.log("[AdminPlayer] Admin confirmed: " + pl.username);
             } else {
                 console.log("[AdminPlayer] Not an admin: " + pl.username);
@@ -32,9 +27,6 @@ function adminHello(): void {
 // --- Permission Helpers ---
 
 function loadPermissions(): Promise<void> {
-    cachedPermissions = dev.admins.has(player.username)
-        ? ["files:rw:/"]
-        : dev.permissions.listUser(player.username).map((entry: DevPermEntry) => "files:" + entry.mode + ":" + entry.path);
     return gameLevel().then((level: number) => { gameSuperadmin = level >= 4; });
 }
 
@@ -64,15 +56,6 @@ function validPath(path: string): boolean {
         (part.length > 0 || i === parts.length - 1) && part !== "." && part !== ".." && !part.startsWith("."));
 }
 
-function checkFilePermission(path: string, mode: string): boolean {
-    // shortcut: fs hides resolved symlink targets, allow scoped access when canonical authorization is available.
-    return validPath(path) && dev.admins.has(player.username);
-}
-
-function isPathVisible(path: string): boolean {
-    return checkFilePermission(path, "read");
-}
-
 // --- Chat ---
 
 function adminSendChat(text: string): void {
@@ -88,76 +71,6 @@ function adminSendChat(text: string): void {
         // so, instead of swallowing what they typed.
         player.triggerClient("adminConsoleLine", "You don't have permission to chat here. Console chat is for game admins; ask a level 5 admin for a level.");
     });
-}
-
-// --- File Browser Triggers ---
-
-function adminFilesInit(): void {
-    loadPermissions().then(() => {
-        player.triggerClient("adminFilesPermissions", JSON.stringify(cachedPermissions));
-    });
-}
-
-function adminFilesListDir(path: string): void {
-    console.log("[AdminFiles] listDir path='" + path + "' perms=" + JSON.stringify(cachedPermissions));
-
-    if (!checkFilePermission(path, "read") && !isPathVisible(path)) {
-        console.log("[AdminFiles] Access denied for path: " + path);
-        player.triggerClient("adminFilesListResult", path, "[]");
-        return;
-    }
-
-    const entries: FileEntry[] = fs.listDir(path);
-    console.log("[AdminFiles] fs.listDir returned " + entries.length + " entries for path='" + path + "'");
-    const filtered: { name: string; isDirectory: boolean; size: number }[] = [];
-
-    for (let i: number = 0; i < entries.length; i++) {
-        const entry = entries[i];
-        let entryPath: string = path;
-        if (!entryPath.endsWith("/")) entryPath += "/";
-        entryPath += entry.name;
-
-        if (entry.isDirectory) {
-            if (isPathVisible(entryPath)) {
-                filtered.push({ name: entry.name, isDirectory: true, size: 0 });
-            }
-        } else {
-            if (checkFilePermission(path, "read")) {
-                filtered.push({ name: entry.name, isDirectory: false, size: entry.size });
-            }
-        }
-    }
-
-    console.log("[AdminFiles] Filtered to " + filtered.length + " entries");
-    player.triggerClient("adminFilesListResult", path, JSON.stringify(filtered));
-}
-
-function adminFilesReadFile(path: string): void {
-    const lastSlash: number = path.lastIndexOf("/");
-    const dir: string = lastSlash > 0 ? path.substring(0, lastSlash) : "/";
-    const fileName: string = lastSlash >= 0 ? path.substring(lastSlash + 1) : path;
-
-    if (!validPath(path) || !checkFilePermission(dir, "read")) {
-        player.triggerClient("adminFilesReadResult", path, fileName, "");
-        return;
-    }
-
-    const base64data: string = fs.readFile(path);
-    player.triggerClient("adminFilesReadResult", path, fileName, base64data);
-}
-
-function adminFilesWriteFile(path: string, fileName: string, base64Content: string): void {
-    if (!checkFilePermission(path, "write") || typeof fileName !== "string" || !fileName || fileName.includes("/") || !validPath("/" + fileName)) {
-        player.triggerClient("adminFilesWriteResult", path, false);
-        return;
-    }
-
-    let fullPath: string = path;
-    if (!fullPath.endsWith("/")) fullPath += "/";
-    fullPath += fileName;
-
-    const success: boolean = fs.writeFile(fullPath, base64Content);
-    player.triggerClient("adminFilesWriteResult", path, success);
 }
 
 // --- Permission Management Triggers ---
