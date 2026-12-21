@@ -128,7 +128,8 @@ function world(levels) {
         dev: { admins: { listConfigured: () => [] }, permissions: { listUser: () => [], listAll: () => [] } },
         fs: { listDir: dir => dir === '/' ? [{ name: 'art', isDirectory: true }]
             : dir === '/art' ? [{ name: 'pic.png', isDirectory: false }, { name: 'rig.vani', isDirectory: false }] : [],
-            readFile: file => file === 'art/rig.vani' ? Buffer.from(JSON.stringify({ animations_arr: [{ name: 'spin' }, { name: 'idle' }],
+            readFile: file => file === 'art/pic.png' ? Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]),
+                Buffer.from('IHDR'), Buffer.from([0, 0, 0, 48, 0, 0, 0, 20]), Buffer.alloc(8)]).toString('base64') : file === 'art/rig.vani' ? Buffer.from(JSON.stringify({ animations_arr: [{ name: 'spin' }, { name: 'idle' }],
                 bones_per_direction_map: { west: [], s: [] } })).toString('base64') : '' },
         Date: { now: () => now },
         getServerPlayer: name => player(name),
@@ -219,7 +220,7 @@ test('text and a picture live together; the picture can be replaced long after, 
     await w.grab(1, 'ann', 'notice');
     w.later(600000);
     await w.grab(1, 'ann', ':image pic.png');
-    assert.deepEqual(plain(w.npcs.get(1).clientR), { text: 'notice', image: 'art/pic.png' });
+    assert.deepEqual(plain(w.npcs.get(1).clientR), { text: 'notice', image: 'art/pic.png', imageW: 48, imageH: 20 });
     await w.grab(1, 'ann', ':vani rig.vani');
     assert.deepEqual(plain(w.npcs.get(1).clientR), { text: 'notice' });
     assert.deepEqual(plain(w.npcs.get(1).played), ['idle']);
@@ -262,4 +263,66 @@ test('what was said is remembered for ten seconds and used once', async () => {
     w.later(10001);
     await w.touch(3, 'ann');
     assert.deepEqual(plain(w.npcs.get(3).clientR), {});
+});
+
+test('a PNG reports its pixel size; anything else does not', () => {
+    const png = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]), Buffer.from('IHDR'),
+        Buffer.from([0, 0, 1, 0x2c, 0, 0, 0, 0x40]), Buffer.alloc(40)]);
+    assert.deepEqual(plain(rules.pngSize(png.toString('base64'))), { width: 300, height: 64 });
+    assert.equal(rules.pngSize(Buffer.from('GIF89a not a png at all, really').toString('base64')), null);
+    assert.equal(rules.pngSize(''), null);
+});
+
+test('an image block tells clients the image and its size', async () => {
+    const w = world({ ann: 3 });
+    await w.say('ann', '/staffblock');
+    await w.grab(1, 'ann', ':image pic.png');
+    assert.deepEqual(plain(w.npcs.get(1).clientR), { image: 'art/pic.png', imageW: 48, imageH: 20 });
+});
+
+// The block's client script draws the image as one still particle that follows the block.
+const clientSource = execFileSync(esbuild, [path.resolve(__dirname, '..', 'scripts/npcclient/_vpkg/admin-console/staffblock.ts')], { encoding: 'utf8' });
+
+test('the client shows an image as a still particle, replaces it, renews it and removes it', async () => {
+    const spawned = [];
+    const element = () => ({ innerRML: '', offsetWidth: 100, offsetHeight: 18, setProperty() {}, setAttribute() {} });
+    const text = element();
+    const context = vm.createContext({
+        console, Map,
+        rml: { loadDocument: async () => ({ show() {}, close() {}, getElementById: id => id === 'staffBlockText' ? text : null }) },
+        worldToScreen: (x, y) => ({ x, y }), getScreenWidth: () => 800, getScreenHeight: () => 600,
+        particles: { spawn: def => { const e = { def, alive: true, kill() { this.alive = false; } }; spawned.push(e); return e; } },
+    });
+    vm.runInContext(clientSource, context);
+    const npc = { npcId: 7, renderX: 100, renderY: 100, clientR: {} };
+    context.onLoad(npc);
+    await tick();
+    context.onUpdate(npc);
+    assert.equal(spawned.length, 0);
+
+    npc.clientR = { image: 'art/pic.png', imageW: 48, imageH: 20, text: 'a<b' };
+    context.onUpdate(npc);
+    context.onUpdate(npc);
+    assert.equal(spawned.length, 1);
+    const def = plain(spawned[0].def);
+    assert.deepEqual([def.texture, def.size, def.sizeY, def.count, def.alpha, def.alphaEnd, def.follow.npc], ['art/pic.png', 48, 20, 1, 1, 1, 7]);
+    assert.equal(text.innerRML, '<span>a&#60;b</span>');
+
+    spawned[0].alive = false;                 // the particle's life ran out
+    context.onUpdate(npc);
+    assert.equal(spawned.length, 2);
+
+    npc.clientR = { image: 'art/other.png', imageW: 32, imageH: 32 };
+    context.onUpdate(npc);
+    assert.deepEqual([spawned[1].alive, spawned.length, spawned[2].def.texture], [false, 3, 'art/other.png']);
+
+    npc.clientR = {};
+    context.onUpdate(npc);
+    assert.deepEqual([spawned[2].alive, spawned.length], [false, 3]);
+
+    npc.clientR = { image: 'art/pic.png' };
+    context.onUpdate(npc);
+    assert.deepEqual([spawned[3].def.size, spawned[3].def.sizeY], [32, 32]);
+    context.onUnload(npc);
+    assert.equal(spawned[3].alive, false);
 });

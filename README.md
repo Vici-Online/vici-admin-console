@@ -90,7 +90,7 @@ need level 3.
 | You say | The block shows | When |
 | --- | --- | --- |
 | any text | that text, above the block | once, within 30 seconds of placing |
-| `:image notice.png` | that image (PNG, JPG or GIF), drawn at the block's size | any time; replaces the picture |
+| `:image notice.png` | that image, centred on the block. A PNG is drawn at its own size; a JPG or GIF at 32×32 | any time; replaces the picture |
 | `:vani fists.vani` | that skeleton, animated | any time; replaces the picture |
 
 `:vani` takes two optional words after the file, in either order: an animation

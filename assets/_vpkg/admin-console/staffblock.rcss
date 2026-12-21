@@ -4,7 +4,7 @@ body#staffBlock {
     font-family: "Source Code Pro";
     pointer-events: none;
 }
-#staffBlock img, #staffBlock div {
+#staffBlock div {
     position: absolute;
     display: block;
     visibility: hidden;

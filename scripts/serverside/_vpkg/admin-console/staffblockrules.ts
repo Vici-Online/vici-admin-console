@@ -164,3 +164,20 @@ export function staffBlockAhead(direction: string): [number, number] {
     const reach = dx !== 0 && dy !== 0 ? 20 : 28;
     return [dx * reach, dy * reach];
 }
+
+/** The pixel size of a PNG from the start of its base64 content, or null if it is not a PNG. */
+export function pngSize(base64: string): { width: number; height: number } | null {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    const bytes: number[] = [];
+    // 32 base64 characters are the first 24 bytes: the signature, then IHDR with width and height.
+    for (let i = 0; i + 3 < 32 && i + 3 < base64.length; i += 4) {
+        const n = (alphabet.indexOf(base64.charAt(i)) << 18) | (alphabet.indexOf(base64.charAt(i + 1)) << 12)
+            | (alphabet.indexOf(base64.charAt(i + 2)) << 6) | alphabet.indexOf(base64.charAt(i + 3));
+        bytes.push((n >> 16) & 255, (n >> 8) & 255, n & 255);
+    }
+    const signature = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+    if (bytes.length < 24 || signature.some((byte, i) => bytes[i] !== byte)) return null;
+    const read = (at: number): number => bytes[at] * 16777216 + bytes[at + 1] * 65536 + bytes[at + 2] * 256 + bytes[at + 3];
+    const width = read(16), height = read(20);
+    return width > 0 && height > 0 ? { width, height } : null;
+}

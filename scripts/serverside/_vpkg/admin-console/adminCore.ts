@@ -3,7 +3,7 @@
 // slash-command registry; equips the admin script on login.
 
 const { STAFF_BLOCK_LEVEL, decideStaffBlockGrab, resolveStaffBlockFile, decodeBase64Text, readVaniNames,
-    chooseVaniPlayback, staffBlockAhead } = await import("server/_vpkg/admin-console/staffblockrules");
+    chooseVaniPlayback, staffBlockAhead, pngSize } = await import("server/_vpkg/admin-console/staffblockrules");
 
 function onLoad(): void {
     console.log("[AdminCore] Initializing admin console...");
@@ -263,7 +263,11 @@ function onStaffBlockGrab(npcId: unknown, username: unknown): void {
             if ("error" in file) return refuse(file.error);
             // Back to the plain block under the image, if an animation was showing.
             if (block.serverOnly.showsVani === true) { block.setSkeleton(STAFF_BLOCK_SKELETON); block.serverOnly.showsVani = false; }
+            // The client draws the image at its own size. Only a PNG's size is read; other types are drawn 32x32.
+            const size = pngSize(fs.readFile(file.path)) || { width: 32, height: 32 };
             block.clientR.image = file.path;
+            block.clientR.imageW = size.width;
+            block.clientR.imageH = size.height;
         } else if (content.kind === "vani") {
             const file = resolveStaffBlockFile(content.path, (path: string) => fs.listDir(path));
             if ("error" in file) return refuse(file.error);
@@ -274,6 +278,8 @@ function onStaffBlockGrab(npcId: unknown, username: unknown): void {
             if (!block.setSkeleton(file.path)) return refuse("That file could not be loaded.");
             block.serverOnly.showsVani = true;
             delete block.clientR.image;
+            delete block.clientR.imageW;
+            delete block.clientR.imageH;
             const skeleton = block.skeleton;
             if (skeleton) {
                 skeleton.direction = playback.direction;
