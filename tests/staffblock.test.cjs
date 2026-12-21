@@ -104,7 +104,9 @@ function world(levels) {
     return {
         npcs, replies,
         say: async (who, text) => { context.onAdminConsoleCommand(who, text); await tick(); },
-        grab: async (id, who, said) => { context.onStaffBlockGrab(id, who, said); await tick(); },
+        // Say it in game chat, then grab: the root script remembers the line itself.
+        grab: async (id, who, said) => { if (said) context.onPlayerChats(who, said); context.onStaffBlockGrab(id, who); await tick(); },
+        chat: (who, said) => context.onPlayerChats(who, said), touch: async (id, who) => { context.onStaffBlockGrab(id, who); await tick(); },
         later: ms => { now += ms; }, failLoads: () => { loads = false; },
     };
 }
@@ -173,4 +175,25 @@ test(':delete removes a block for level 3; a grab on a missing or foreign NPC is
     w.npcs.set(9, { serverOnly: {}, clientR: {} });
     await w.grab(9, 'ann', 'hello');
     assert.deepEqual(plain(w.npcs.get(9).clientR), {});
+});
+
+test('what was said is remembered for ten seconds and used once', async () => {
+    const w = world({ ann: 3 });
+    await w.say('ann', '/staffblock');
+    w.chat('ann', 'first');
+    w.later(9000);
+    await w.touch(1, 'ann');
+    assert.equal(w.npcs.get(1).clientR.text, 'first');
+
+    await w.say('ann', '/staffblock');
+    await w.say('ann', '/staffblock');
+    w.chat('ann', ':delete');
+    await w.touch(2, 'ann');
+    await w.touch(3, 'ann');
+    assert.deepEqual([w.npcs.has(2), w.npcs.has(3)], [false, true]);
+
+    w.chat('ann', 'stale');
+    w.later(10001);
+    await w.touch(3, 'ann');
+    assert.deepEqual(plain(w.npcs.get(3).clientR), {});
 });

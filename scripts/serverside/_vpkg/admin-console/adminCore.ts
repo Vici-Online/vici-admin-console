@@ -207,14 +207,32 @@ function adminPlaceStaffBlock(issuer: string, level: number, say: (text: string)
     }
 }
 
-// From ns/staffblock: a player's grab collider touched a block. `said` is the
-// text in their chat bubble at that moment. This arrives a tick after the
-// touch, so the block or the player may already be gone.
+// What each player last said in game chat, and when. A grab acts on a line
+// said in the last STAFF_BLOCK_SAID_MS. The chat bubble is not used for this:
+// the game clears it a few seconds after the speaker moves, which is too soon
+// to say something and then walk to a block.
+const STAFF_BLOCK_SAID_MS = 10000;
+const staffBlockSaid: Record<string, { text: string; at: number }> = {};
+
+// From the game's chat script: notifyServer("onPlayerChats", username, text).
 /** @trigger */
-function onStaffBlockGrab(npcId: unknown, username: unknown, said: unknown): void {
-    if (typeof npcId !== "number" || typeof username !== "string" || typeof said !== "string") return;
+function onPlayerChats(username: unknown, text: unknown): void {
+    if (typeof username !== "string" || typeof text !== "string") return;
+    const now = Date.now();
+    for (const name of Object.keys(staffBlockSaid)) if (now - staffBlockSaid[name].at > STAFF_BLOCK_SAID_MS) delete staffBlockSaid[name];
+    staffBlockSaid[username.toLowerCase()] = { text: text, at: now };
+}
+
+// From ns/staffblock: a player's grab collider touched a block. This arrives a
+// tick after the touch, so the block or the player may already be gone.
+/** @trigger */
+function onStaffBlockGrab(npcId: unknown, username: unknown): void {
+    if (typeof npcId !== "number" || typeof username !== "string") return;
     const before = getNpc(npcId);
     if (!before || before.serverOnly.staffBlock !== true) return;
+    const key = username.toLowerCase(), heard = staffBlockSaid[key];
+    if (!heard || Date.now() - heard.at > STAFF_BLOCK_SAID_MS) return;
+    const said = heard.text;
     adminLevel(username).then((level: number) => {
         const block = getNpc(npcId);
         if (!block || block.serverOnly.staffBlock !== true) return;
@@ -226,6 +244,7 @@ function onStaffBlockGrab(npcId: unknown, username: unknown, said: unknown): voi
         if (decision.do === "nothing") return;
         if (decision.do === "refuse") return adminConsoleReply(username, decision.message);
         if (decision.do === "delete") {
+            delete staffBlockSaid[key];
             despawnNpc(npcId);
             console.log("[AdminCore] Staff block " + npcId + " deleted by " + username);
             return;
@@ -242,8 +261,9 @@ function onStaffBlockGrab(npcId: unknown, username: unknown, said: unknown): voi
             }
         } else return;
         block.serverOnly.locked = true;
+        delete staffBlockSaid[key];
         console.log("[AdminCore] Staff block " + npcId + " set by " + username + ": " + content.kind);
-    });
+    }).catch((error: unknown) => console.warn("[AdminCore] Staff block grab failed: " + error));
 }
 
 // From this package's equipped script: a line typed in the console.

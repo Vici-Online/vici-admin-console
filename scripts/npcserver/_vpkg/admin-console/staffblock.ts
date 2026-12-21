@@ -7,7 +7,6 @@
 function onLoad(): void {
     npc.onColliderTouch("body", "grab", (touch: ColliderTouch): void => {
         if (touch.otherKind !== "player") return;
-        const said = touch.other.clientR.chat;
-        notifyServer("onStaffBlockGrab", npc.npcId, touch.other.username, typeof said === "string" ? said : "");
+        notifyServer("onStaffBlockGrab", npc.npcId, touch.other.username);
     });
 }

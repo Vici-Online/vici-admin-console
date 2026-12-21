@@ -85,6 +85,9 @@ animation or an image. Placing and deleting need level 3.
 2. Within 10 seconds, say what it should show in game chat, then grab the
    block. Only the admin who placed it can do this, and only once.
 
+A grab acts on what you said in the last 10 seconds, whether or not the chat
+bubble is still showing.
+
 | You say | The block shows |
 | --- | --- |
 | any text | that text, above the block |
@@ -97,6 +100,9 @@ from. A file that is missing or will not load is refused, and you can try
 again while the 10 seconds last.
 
 To delete a block, say `:delete` and grab it.
+
+**The game must report chat.** Its chat script calls
+`notifyServer("onPlayerChats", username, text)` for each line said in game chat.
 
 **The game must provide the grab.** A block is set when a collider tagged
 `grab` on the player touches it. This package does not add that collider or
