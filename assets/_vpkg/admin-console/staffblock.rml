@@ -1,0 +1,10 @@
+<rml>
+    <head>
+        <title>Staff Block</title>
+        <link type="text/rcss" href="staffblock.rcss"/>
+    </head>
+    <body id="staffBlock">
+        <img id="staffBlockImage" src="staffblock.png"/>
+        <div id="staffBlockText"></div>
+    </body>
+</rml>

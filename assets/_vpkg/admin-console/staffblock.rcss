@@ -1,0 +1,21 @@
+/* Font preload url(/ViciDefaults/fonts/SourceCodePro-Regular.ttf) */
+body#staffBlock {
+    background-color: transparent;
+    font-family: "Source Code Pro";
+    pointer-events: none;
+}
+#staffBlock img, #staffBlock div {
+    position: absolute;
+    display: block;
+    visibility: hidden;
+    pointer-events: none;
+}
+#staffBlock div {
+    white-space: nowrap;
+    padding: 1dp 5dp;
+    border-radius: 3dp;
+    background-color: #1A2130DD;
+    color: #D8DEE9;
+    font-size: 12dp;
+    line-height: 16dp;
+}
