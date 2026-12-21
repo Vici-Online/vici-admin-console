@@ -1,0 +1,524 @@
+{
+  "bones_per_direction_map": {
+    "s": [
+      {
+        "name": "root",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": 0,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "n": [
+      {
+        "name": "root",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": 0,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "w": [
+      {
+        "name": "root",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": 0,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "e": [
+      {
+        "name": "root",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": 0,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ]
+  },
+  "sprites_arr": [
+    {
+      "id": 0,
+      "name": "staffblock",
+      "filename": "_vpkg/admin-console/staffblock.png",
+      "rect": {
+        "x": 0,
+        "y": 0,
+        "w": 32,
+        "h": 32
+      }
+    }
+  ],
+  "animations_arr": [
+    {
+      "name": "idle",
+      "loop": true,
+      "total_duration_ms": 1000,
+      "blend_in_ms": 0,
+      "blend_out_ms": 0,
+      "directions_map": {
+        "s": {
+          "frames_arr": [
+            {
+              "duration_ms": 1000,
+              "bone_overrides_arr": [],
+              "sound_events_arr": [],
+              "events_arr": [],
+              "collider_overrides_arr": [
+                {
+                  "def_id": 1,
+                  "local_transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "enabled": true,
+                  "shape": {
+                    "type": "rect",
+                    "size": {
+                      "x": 32,
+                      "y": 32
+                    }
+                  },
+                  "rotation_direction": "shortest"
+                }
+              ]
+            }
+          ],
+          "colliders_arr": [
+            {
+              "def_id": 1,
+              "bone_name": "root"
+            }
+          ]
+        },
+        "n": {
+          "frames_arr": [
+            {
+              "duration_ms": 1000,
+              "bone_overrides_arr": [],
+              "sound_events_arr": [],
+              "events_arr": [],
+              "collider_overrides_arr": [
+                {
+                  "def_id": 1,
+                  "local_transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "enabled": true,
+                  "shape": {
+                    "type": "rect",
+                    "size": {
+                      "x": 32,
+                      "y": 32
+                    }
+                  },
+                  "rotation_direction": "shortest"
+                }
+              ]
+            }
+          ],
+          "colliders_arr": [
+            {
+              "def_id": 1,
+              "bone_name": "root"
+            }
+          ]
+        },
+        "w": {
+          "frames_arr": [
+            {
+              "duration_ms": 1000,
+              "bone_overrides_arr": [],
+              "sound_events_arr": [],
+              "events_arr": [],
+              "collider_overrides_arr": [
+                {
+                  "def_id": 1,
+                  "local_transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "enabled": true,
+                  "shape": {
+                    "type": "rect",
+                    "size": {
+                      "x": 32,
+                      "y": 32
+                    }
+                  },
+                  "rotation_direction": "shortest"
+                }
+              ]
+            }
+          ],
+          "colliders_arr": [
+            {
+              "def_id": 1,
+              "bone_name": "root"
+            }
+          ]
+        },
+        "e": {
+          "frames_arr": [
+            {
+              "duration_ms": 1000,
+              "bone_overrides_arr": [],
+              "sound_events_arr": [],
+              "events_arr": [],
+              "collider_overrides_arr": [
+                {
+                  "def_id": 1,
+                  "local_transform": {
+                    "position": {
+                      "x": 0,
+                      "y": 0
+                    },
+                    "rotation": 0,
+                    "scale": {
+                      "x": 1,
+                      "y": 1
+                    }
+                  },
+                  "enabled": true,
+                  "shape": {
+                    "type": "rect",
+                    "size": {
+                      "x": 32,
+                      "y": 32
+                    }
+                  },
+                  "rotation_direction": "shortest"
+                }
+              ]
+            }
+          ],
+          "colliders_arr": [
+            {
+              "def_id": 1,
+              "bone_name": "root"
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "attachment_slots": [],
+  "colliders": [
+    {
+      "id": 1,
+      "name": "block",
+      "shape_type": "rect",
+      "tags": [
+        "solid",
+        "body"
+      ]
+    }
+  ],
+  "name": "staffblock",
+  "event_defs_arr": [],
+  "setup_frames": {
+    "s": {
+      "bone_overrides_arr": [
+        {
+          "name": "root",
+          "enabled": true,
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "sprite_id": 0,
+          "position_mode": "relative",
+          "pivot": {
+            "x": 0,
+            "y": 0
+          },
+          "z_layer": 0,
+          "rotation_direction": "shortest"
+        }
+      ],
+      "colliders_arr": [
+        {
+          "def_id": 1,
+          "bone_name": "root",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "n": {
+      "bone_overrides_arr": [
+        {
+          "name": "root",
+          "enabled": true,
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "sprite_id": 0,
+          "position_mode": "relative",
+          "pivot": {
+            "x": 0,
+            "y": 0
+          },
+          "z_layer": 0,
+          "rotation_direction": "shortest"
+        }
+      ],
+      "colliders_arr": [
+        {
+          "def_id": 1,
+          "bone_name": "root",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "w": {
+      "bone_overrides_arr": [
+        {
+          "name": "root",
+          "enabled": true,
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "sprite_id": 0,
+          "position_mode": "relative",
+          "pivot": {
+            "x": 0,
+            "y": 0
+          },
+          "z_layer": 0,
+          "rotation_direction": "shortest"
+        }
+      ],
+      "colliders_arr": [
+        {
+          "def_id": 1,
+          "bone_name": "root",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "e": {
+      "bone_overrides_arr": [
+        {
+          "name": "root",
+          "enabled": true,
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "sprite_id": 0,
+          "position_mode": "relative",
+          "pivot": {
+            "x": 0,
+            "y": 0
+          },
+          "z_layer": 0,
+          "rotation_direction": "shortest"
+        }
+      ],
+      "colliders_arr": [
+        {
+          "def_id": 1,
+          "bone_name": "root",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    }
+  }
+}

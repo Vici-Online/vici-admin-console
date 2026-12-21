@@ -1,11 +1,30 @@
-/* Admin Console — Retro Orange Theme */
+/* Admin Console — slate theme
 
-/* Font preload — url() refs are detected by the manifest generator
+   Palette (opaque only: this RmlUi build does not blend 8-digit hex, and
+   gradients and box-shadow do not render):
+     ink     #1A2130  window and content background
+     bar     #222B3B  title bar, toolbars, input rows
+     raised  #2C3749  buttons, selected rows
+     line    #3A475C  borders and dividers
+     text    #D8DEE9  primary text
+     muted   #8793A8  secondary text, inactive tabs
+     ice     #7FC8F0  the one accent: top edge, active tab, names
+     ice-dim #2F6F94  button hover, chosen options
+     danger  #E5737A / #8C2F3A  close and remove
+
+   Font preload — url() refs are detected by the manifest generator
    for automatic prefetch + LoadFontFace before document load.
    url(/ViciDefaults/fonts/VT323-Regular.ttf) url(/ViciDefaults/fonts/SourceCodePro-Regular.ttf)
 */
 
-/* Window container */
+/* Document layer: above every game document, so a click elsewhere can never
+   raise another document over the console. */
+body {
+    z-index: 9000;
+}
+
+/* Window. Square corners on purpose: overflow:hidden does not clip children
+   to a radius here, so a rounded window would show the bars poking out. */
 #adminWindow {
     position: absolute;
     width: 600dp;
@@ -14,318 +33,377 @@
     max-height: 90vh;
     min-width: 200dp;
     min-height: 150dp;
-    background-color: #1A1008;
-    border: 2dp #C05500;
-    border-radius: 4dp;
+    background-color: #1A2130;
+    border: 1dp #3A475C;
+    border-top: 2dp #7FC8F0;
     overflow: hidden;
     /* Positioned by JS on open for centering */
     left: 0;
     top: 0;
+    font-family: "Source Code Pro";
+    font-size: 13dp;
+    color: #D8DEE9;
 }
 
 /* Title bar */
 .admin-titlebar {
-    background-color: #C05500;
-    padding: 6dp 10dp;
+    background-color: #222B3B;
+    border-bottom: 1dp #3A475C;
+    padding: 5dp 8dp 5dp 12dp;
 }
 
 /* Drag handle (title text) */
 .admin-title {
     font-family: "VT323";
-    font-size: 20dp;
-    color: #FFB347;
-    text-transform: uppercase;
+    font-size: 22dp;
+    color: #D8DEE9;
     letter-spacing: 1dp;
-    cursor: pointer;
+    cursor: move;
 }
 
-/* Close button */
-.admin-close-btn {
-    font-family: "Source Code Pro";
-    font-size: 14dp;
-    font-weight: bold;
-    color: #FFB347;
-    background-color: #3A2000;
-    border: 1dp #5A3000;
-    border-radius: 3dp;
-    padding: 2dp 8dp;
-}
-
-.admin-close-btn:hover {
-    background-color: #FF4500;
-    color: #FFFFFF;
-    border-color: #FF6A33;
-}
-
-.admin-close-btn:active {
-    background-color: #CC3700;
-}
-
-/* Tab bar */
-.admin-tabs {
-    background-color: #2A1808;
-    border-bottom: 1dp #5A3000;
-    padding: 0 4dp;
-}
-
-.admin-tab {
+/* Buttons share one resting look; they differ only in size and hover. */
+.admin-close-btn,
+.admin-chat-send-btn,
+.admin-btn,
+.admin-btn-off,
+.admin-btn-go,
+.admin-chip,
+.admin-chip-on {
     font-family: "Source Code Pro";
     font-size: 12dp;
-    color: #8A6040;
-    background-color: transparent;
-    padding: 6dp 14dp;
-    cursor: pointer;
-}
-
-.admin-tab:hover {
-    color: #FFB347;
-}
-
-.admin-tab-active {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    color: #FFB347;
-    background-color: #1A1008;
-    border-bottom: 2dp #C05500;
-    padding: 6dp 14dp;
-    cursor: pointer;
-}
-
-/* Content area */
-.admin-content {
-    font-family: "Source Code Pro";
-    font-size: 13dp;
-    color: #D4A574;
-    background-color: #1A1008;
-}
-
-/* Chat messages area */
-.admin-chat-messages {
-    overflow: auto;
-    padding: 6dp 8dp;
-}
-
-.admin-chat-messages div {
-    display: block;
-}
-
-.admin-chat-sender {
-    font-weight: bold;
-    color: #C05500;
-    font-size: 13dp;
-    margin-right: 6dp;
-}
-
-.admin-chat-text {
-    color: #D4A574;
-    font-size: 13dp;
-}
-
-/* Chat input row */
-.admin-chat-input-row {
-    background-color: #2A1808;
-    border-top: 1dp #5A3000;
-    padding: 4dp 6dp;
-}
-
-.admin-chat-input {
-    font-family: "Source Code Pro";
-    font-size: 13dp;
-    color: #D4A574;
-    background-color: #1A1008;
-    border: 1dp #5A3000;
-    border-radius: 3dp;
-    padding: 4dp 6dp;
-}
-
-.admin-chat-send-btn {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    font-weight: bold;
-    color: #FFB347;
-    background-color: #3A2000;
-    border: 1dp #5A3000;
-    border-radius: 3dp;
+    color: #D8DEE9;
+    background-color: #2C3749;
+    border: 1dp #3A475C;
+    border-radius: 2dp;
     padding: 4dp 10dp;
     cursor: pointer;
 }
 
-.admin-chat-send-btn:hover {
-    background-color: #C05500;
+.admin-chat-send-btn:hover,
+.admin-btn:hover,
+.admin-btn-go:hover,
+.admin-chip:hover {
+    background-color: #2F6F94;
+    border-color: #7FC8F0;
     color: #FFFFFF;
 }
 
-.admin-chat-send-btn:active {
-    background-color: #8A3A00;
+.admin-chat-send-btn:active,
+.admin-btn:active,
+.admin-btn-go:active {
+    background-color: #24566F;
+}
+
+/* A button that does nothing right now (level already at its limit). */
+.admin-btn-off {
+    color: #5A6880;
+    cursor: default;
+}
+
+/* The buttons that finish a grant, and the option currently chosen. */
+.admin-btn-go,
+.admin-chip-on {
+    background-color: #2F6F94;
+    border-color: #7FC8F0;
+    color: #FFFFFF;
+}
+
+.admin-chip,
+.admin-chip-on {
+    padding: 2dp 8dp;
+    margin: 0 6dp 6dp 0;
+}
+
+.admin-close-btn {
+    color: #8793A8;
+    padding: 2dp 8dp;
+}
+
+.admin-close-btn:hover,
+.admin-btn-danger:hover {
+    background-color: #8C2F3A;
+    border-color: #E5737A;
+    color: #FFFFFF;
+}
+
+.admin-close-btn:active {
+    background-color: #6E242D;
+}
+
+/* Remove buttons: quiet until hovered. */
+.admin-btn-danger {
+    font-family: "Source Code Pro";
+    font-size: 12dp;
+    color: #E5737A;
+    background-color: transparent;
+    border: 1dp #3A475C;
+    border-radius: 2dp;
+    padding: 1dp 7dp;
+    cursor: pointer;
+}
+
+/* Tab bar */
+.admin-tabs {
+    background-color: #222B3B;
+    border-bottom: 1dp #3A475C;
+    padding: 0 6dp;
+}
+
+.admin-tab,
+.admin-tab-active {
+    font-family: "Source Code Pro";
+    font-size: 13dp;
+    background-color: transparent;
+    padding: 7dp 14dp 5dp 14dp;
+    border-bottom: 2dp #222B3B;
+    cursor: pointer;
+}
+
+.admin-tab {
+    color: #8793A8;
+}
+
+.admin-tab:hover {
+    color: #D8DEE9;
+}
+
+.admin-tab-active {
+    color: #FFFFFF;
+    border-bottom: 2dp #7FC8F0;
+}
+
+/* Content area */
+.admin-content {
+    background-color: #1A2130;
+}
+
+/* Text inputs */
+.admin-chat-input {
+    font-family: "Source Code Pro";
+    font-size: 13dp;
+    color: #D8DEE9;
+    background-color: #1A2130;
+    border: 1dp #3A475C;
+    border-radius: 2dp;
+    padding: 4dp 8dp;
+}
+
+.admin-chat-input:focus {
+    border-color: #7FC8F0;
+}
+
+/* Scrollbars. This RmlUi build draws none unless they are styled, which
+   leaves a scrolling list looking like it is simply cut off. */
+#adminWindow scrollbarvertical {
+    width: 8dp;
+    margin: 2dp;
+}
+
+#adminWindow scrollbarvertical slidertrack {
+    background-color: #222B3B;
+}
+
+#adminWindow scrollbarvertical sliderbar {
+    background-color: #3A475C;
+    border-radius: 2dp;
+    min-height: 16dp;
+}
+
+#adminWindow scrollbarvertical sliderbar:hover,
+#adminWindow scrollbarvertical sliderbar:active {
+    background-color: #7FC8F0;
+}
+
+#adminWindow scrollbarvertical sliderarrowdec,
+#adminWindow scrollbarvertical sliderarrowinc {
+    width: 0;
+    height: 0;
+}
+
+/* Chat */
+.admin-chat-messages {
+    display: block;
+    overflow-y: auto;
+    padding: 8dp 12dp;
+}
+
+.admin-chat-messages div {
+    display: block;
+    padding: 2dp 0;
+}
+
+.admin-chat-sender {
+    color: #7FC8F0;
+    margin-right: 6dp;
+}
+
+.admin-chat-text {
+    color: #D8DEE9;
+}
+
+.admin-chat-input-row {
+    background-color: #222B3B;
+    border-top: 1dp #3A475C;
+    padding: 6dp 8dp;
+}
+
+/* Command autocomplete, between the messages and the input. Plain block
+   rows with inline text: nothing here depends on flex sizing. */
+.admin-suggest {
+    display: block;
+    background-color: #222B3B;
+    border-top: 1dp #3A475C;
+    padding: 3dp 6dp;
+}
+
+.admin-suggest-row,
+.admin-suggest-row-on {
+    display: block;
+    padding: 3dp 6dp;
+    border-radius: 2dp;
+    cursor: pointer;
+}
+
+.admin-suggest-row:hover,
+.admin-suggest-row-on {
+    background-color: #2C3749;
+}
+
+.admin-suggest-usage {
+    color: #D8DEE9;
+    margin-right: 12dp;
+}
+
+/* Permissions: what anyone below level 5 sees */
+.admin-perms-denied {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.admin-perms-denied div {
+    display: block;
+    padding: 3dp 0;
+}
+
+/* Permissions: people on the left, the selected person on the right */
+.admin-perms-people {
+    width: 180dp;
+    min-width: 180dp;
+    border-right: 1dp #3A475C;
+}
+
+/* The list inside it: a definite width, so its rows can lay out. */
+#permsPeople {
+    width: 168dp;
+}
+
+.admin-perms-scroll {
+    display: block;
+    overflow: auto;
+    padding: 4dp 6dp;
+}
+
+.admin-perms-heading {
+    display: block;
+    font-size: 12dp;
+    color: #8793A8;
+    padding: 8dp 8dp 2dp 8dp;
+}
+
+.admin-perms-person,
+.admin-perms-person-on,
+.admin-perms-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 4dp 8dp;
+    border-radius: 2dp;
+}
+
+.admin-perms-person,
+.admin-perms-person-on,
+.admin-perms-folder {
+    cursor: pointer;
+}
+
+.admin-perms-person:hover,
+.admin-perms-folder:hover,
+.admin-perms-person-on {
+    background-color: #2C3749;
+}
+
+/* These take the spare width of a row. The basis is the text's own width,
+   not zero: with a zero basis a row that cannot work out its spare width
+   collapses the label and the next item lands on top of it. */
+.admin-perms-name {
+    color: #7FC8F0;
+    flex: 1 1 auto;
+    margin-right: 8dp;
+}
+
+.admin-perms-title {
+    color: #7FC8F0;
+    font-size: 15dp;
+    flex: 1 1 auto;
+    margin-right: 8dp;
+}
+
+.admin-perms-grow {
+    flex: 1 1 auto;
+    margin-right: 8dp;
+}
+
+.admin-perms-level {
+    color: #FFFFFF;
+    padding: 0 8dp;
+}
+
+.admin-perms-gap {
+    margin-right: 6dp;
+}
+
+.admin-perms-addrow {
+    border-top: 1dp #3A475C;
+    padding: 6dp;
+}
+
+.admin-perms-pathbar {
+    background-color: #222B3B;
+}
+
+.admin-perms-wrap {
+    flex-wrap: wrap;
+}
+
+/* The line at the bottom that reports the last action. */
+.admin-status {
+    display: block;
+    font-size: 12dp;
+    color: #8793A8;
+    background-color: #222B3B;
+    border-top: 1dp #3A475C;
+    padding: 3dp 8dp;
+    min-height: 16dp;
 }
 
 /* Resize grip */
 .admin-resize-grip {
     width: 16dp;
     height: 16dp;
-    font-family: "Source Code Pro";
-    font-size: 10dp;
-    color: #5A3000;
+    font-size: 12dp;
+    color: #5A6880;
     text-align: right;
-    cursor: pointer;
+    cursor: nwse-resize;
 }
 
 .admin-resize-grip:hover {
-    color: #FFB347;
+    color: #7FC8F0;
 }
 
-/* File browser */
-.admin-files-toolbar {
-    background-color: #2A1808;
-    border-bottom: 1dp #5A3000;
-    padding: 4dp 6dp;
-}
-
-.admin-files-nav-btn {
-    font-family: "Source Code Pro";
+/* Secondary text ("No file access.", hints). Last on purpose: it has to win
+   over the colours above. */
+.admin-empty {
+    color: #8793A8;
     font-size: 12dp;
-    font-weight: bold;
-    color: #FFB347;
-    background-color: #3A2000;
-    border: 1dp #5A3000;
-    border-radius: 3dp;
-    padding: 3dp 8dp;
-    cursor: pointer;
-}
-
-.admin-files-nav-btn:hover {
-    background-color: #C05500;
-    color: #FFFFFF;
-}
-
-.admin-files-action-btn {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    font-weight: bold;
-    color: #FFB347;
-    background-color: #3A2000;
-    border: 1dp #5A3000;
-    border-radius: 3dp;
-    padding: 3dp 10dp;
-    cursor: pointer;
-}
-
-.admin-files-action-btn:hover {
-    background-color: #C05500;
-    color: #FFFFFF;
-}
-
-.admin-files-action-btn:active {
-    background-color: #8A3A00;
-}
-
-.admin-files-path {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    color: #D4A574;
-    padding: 0 6dp;
-}
-
-.admin-files-list {
-    overflow: auto;
-    padding: 2dp 4dp;
-}
-
-.admin-files-row {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    padding: 3dp 6dp;
-    cursor: pointer;
-}
-
-.admin-files-row:hover {
-    background-color: #2A1808;
-}
-
-.admin-files-icon {
-    width: 16dp;
-    height: 16dp;
-    margin-right: 6dp;
-}
-
-.admin-files-name {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    color: #D4A574;
-    flex: 1;
-}
-
-.admin-files-name-dir {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    color: #FFB347;
-    flex: 1;
-}
-
-.admin-files-size {
-    font-family: "Source Code Pro";
-    font-size: 11dp;
-    color: #8A6040;
-    margin-left: 8dp;
-}
-
-.admin-files-status {
-    font-family: "Source Code Pro";
-    font-size: 11dp;
-    color: #8A6040;
-    background-color: #2A1808;
-    border-top: 1dp #5A3000;
-    padding: 2dp 6dp;
-}
-
-/* Permissions management */
-.admin-perms-toolbar {
-    background-color: #2A1808;
-    border-bottom: 1dp #5A3000;
-    padding: 4dp 6dp;
-}
-
-.admin-perms-add-row {
-    background-color: #2A1808;
-    border-top: 1dp #5A3000;
-    padding: 4dp 6dp;
-}
-
-.admin-perms-user {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    font-weight: bold;
-    color: #C05500;
-    padding: 4dp 6dp 2dp 6dp;
-}
-
-.admin-perms-entry {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    padding: 2dp 6dp 2dp 16dp;
-}
-
-.admin-perms-perm {
-    font-family: "Source Code Pro";
-    font-size: 11dp;
-    color: #D4A574;
-    flex: 1;
-}
-
-.admin-perms-revoke-btn {
-    font-family: "Source Code Pro";
-    font-size: 10dp;
-    color: #FF4500;
-    background-color: transparent;
-    border: 1dp #5A3000;
-    border-radius: 2dp;
-    padding: 1dp 6dp;
-    cursor: pointer;
-}
-
-.admin-perms-revoke-btn:hover {
-    background-color: #FF4500;
-    color: #FFFFFF;
 }
