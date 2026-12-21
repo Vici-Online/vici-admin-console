@@ -227,7 +227,13 @@
 /* Permissions: people on the left, the selected person on the right */
 .admin-perms-people {
     width: 180dp;
+    min-width: 180dp;
     border-right: 1dp #3A475C;
+}
+
+/* The list inside it: a definite width, so its rows can lay out. */
+#permsPeople {
+    width: 168dp;
 }
 
 .admin-perms-scroll {
@@ -265,19 +271,25 @@
     background-color: #2C3749;
 }
 
+/* These take the spare width of a row. The basis is the text's own width,
+   not zero: with a zero basis a row that cannot work out its spare width
+   collapses the label and the next item lands on top of it. */
 .admin-perms-name {
     color: #7FC8F0;
-    flex: 1;
+    flex: 1 1 auto;
+    margin-right: 8dp;
 }
 
 .admin-perms-title {
     color: #7FC8F0;
     font-size: 15dp;
-    flex: 1;
+    flex: 1 1 auto;
+    margin-right: 8dp;
 }
 
 .admin-perms-grow {
-    flex: 1;
+    flex: 1 1 auto;
+    margin-right: 8dp;
 }
 
 .admin-perms-level {
