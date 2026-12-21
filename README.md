@@ -11,7 +11,9 @@ From the VS Code extension (dev channel), as a devAdmin:
     packages.install {name: "admin-console", source: "https://github.com/Vici-Online/vici-admin-console", tag: "v1.0.1"}
 
 The package registers its own root script (`_vpkg/admin-console/adminCore.ts`);
-do not add it to `serverOptions.json`. Restart the server to load it.
+do not add it to `serverOptions.json`. The install loads it on the running
+server, so no restart is needed; admins already online get the console at their
+next login.
 
 The first player to log in on a server with no admins becomes superadmin
 (`files:rw:/`).
