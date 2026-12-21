@@ -62,6 +62,11 @@ function adminPermsAction(action: string, a?: unknown, b?: unknown, c?: unknown)
 }
 
 // --- Console commands ---
+// The commands this admin's level allows, for the console's autocomplete.
+function adminCommandList(): void {
+    notifyServer("onAdminCommandListRequest", player.username);
+}
+
 // Anything typed in the console that starts with "/" and is not /npc. The
 // registry lives in the root script, so hand it over with the verified name.
 let commandWindowStart = 0;

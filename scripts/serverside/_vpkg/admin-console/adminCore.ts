@@ -112,16 +112,37 @@ function adminConsoleReply(username: string, text: string): void {
     if (target) target.triggerClient("_vpkg/admin-console/adminPlayer", "adminConsoleLine", text);
 }
 
-function adminHelpLines(level: number): string[] {
-    const lines = [level > 0 ? "You are a level " + level + " admin. You can use:" : "You have no game admin level, so game commands are unavailable.",
-        "/help  -  Show this list"];
-    if (level >= 4) lines.push("/npc count [map] | list [map] | despawn <id>  -  Inspect and remove NPCs (console only)");
-    if (level >= 5) lines.push("/level <username> <0-5>  -  Set a game admin's level; 0 removes them");
+// Every command this level may use, built-ins first. /help and the console's
+// autocomplete both read from this, so they can never disagree.
+interface AdminCommandEntry { name: string; usage: string; description: string; aliases: string[]; }
+
+function adminCommandEntries(level: number): AdminCommandEntry[] {
+    const entries: AdminCommandEntry[] = [{ name: "help", usage: "/help", description: "Show this list", aliases: [] }];
+    if (level >= 4) entries.push({ name: "npc", usage: "/npc count [map] | list [map] | despawn <id>",
+        description: "Inspect and remove NPCs (console only)", aliases: [] });
+    if (level >= 5) entries.push({ name: "level", usage: "/level <username> <0-5>",
+        description: "Set a game admin's level; 0 removes them", aliases: [] });
     for (const name of Object.keys(adminCommands).sort()) {
         const command = adminCommands[name];
-        if (command.level <= level) lines.push(command.usage + (command.description ? "  -  " + command.description : ""));
+        if (command.level <= level) entries.push({ name: name, usage: command.usage, description: command.description, aliases: command.aliases });
     }
-    return lines;
+    return entries;
+}
+
+function adminHelpLines(level: number): string[] {
+    return [level > 0 ? "You are a level " + level + " admin. You can use:" : "You have no game admin level, so game commands are unavailable."]
+        .concat(adminCommandEntries(level).map((entry: AdminCommandEntry) =>
+            entry.usage + (entry.description ? "  -  " + entry.description : "")));
+}
+
+// The console asks for this each time it opens, for its autocomplete.
+/** @trigger */
+function onAdminCommandListRequest(issuer: unknown): void {
+    if (typeof issuer !== "string") return;
+    adminLevel(issuer).then((level: number) => {
+        const target = getServerPlayer(issuer);
+        if (target) target.triggerClient("_vpkg/admin-console/adminPlayer", "adminCommandsState", JSON.stringify(adminCommandEntries(level)));
+    });
 }
 
 function adminSetLevel(issuer: string, issuerLevel: number, args: string, say: (text: string) => void): void {

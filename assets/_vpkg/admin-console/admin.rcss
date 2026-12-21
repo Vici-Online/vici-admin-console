@@ -241,6 +241,33 @@
     padding: 6dp 8dp;
 }
 
+/* Command autocomplete, between the messages and the input. Plain block
+   rows with inline text: nothing here depends on flex sizing. */
+.admin-suggest {
+    display: block;
+    background-color: #222B3B;
+    border-top: 1dp #3A475C;
+    padding: 3dp 6dp;
+}
+
+.admin-suggest-row,
+.admin-suggest-row-on {
+    display: block;
+    padding: 3dp 6dp;
+    border-radius: 2dp;
+    cursor: pointer;
+}
+
+.admin-suggest-row:hover,
+.admin-suggest-row-on {
+    background-color: #2C3749;
+}
+
+.admin-suggest-usage {
+    color: #D8DEE9;
+    margin-right: 12dp;
+}
+
 /* Permissions: what anyone below level 5 sees */
 .admin-perms-denied {
     align-items: center;

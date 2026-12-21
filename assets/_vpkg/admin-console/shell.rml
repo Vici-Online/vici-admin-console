@@ -22,6 +22,8 @@
             <div class="admin-content flex flex-col flex-1">
                 <div id="content-chat" class="flex flex-col flex-1">
                     <div id="chatMessages" class="admin-chat-messages flex-1"></div>
+                    <!-- Command autocomplete, shown while the input starts with "/" -->
+                    <div id="chatSuggest" class="admin-suggest" style="display: none;"></div>
                     <div class="admin-chat-input-row flex flex-row gap-1">
                         <input id="chatInput" type="text" class="admin-chat-input flex-1" />
                         <button id="chatSendBtn" class="admin-chat-send-btn">Send</button>

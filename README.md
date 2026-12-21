@@ -44,6 +44,8 @@ because the engine only keeps them until a restart. Nothing else should call
 ## Commands
 
 Type `/help` in the console's chat tab to list the commands your level allows.
+Typing `/` in the chat box also suggests them as you type; Tab or a click fills
+in the name.
 Registered commands work from the console and from game chat.
 
 The console ships `/help`, `/level` (level 5) and `/npc` (level 4). A game adds

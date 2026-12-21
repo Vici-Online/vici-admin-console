@@ -30,6 +30,13 @@ let activeTab: string = "chat";
 // Chat state (client-local, not persisted)
 let chatMessages: { sender: string; text: string }[] = [];
 
+// Autocomplete: the commands this admin's level allows, and what matches now.
+interface CommandEntry { name: string; usage: string; description: string; aliases: string[]; }
+let commandList: CommandEntry[] = [];
+let suggestMatches: CommandEntry[] = [];
+let suggestCanComplete: boolean = false;
+const SUGGEST_MAX: number = 6;
+
 // This admin's level (1-5), sent by the server with adminInit.
 let myLevel: number = 0;
 
@@ -171,6 +178,7 @@ function openConsole(): void {
 
         // Chat UI
         setupChat(doc);
+        triggerServer("adminCommandList");
 
         // Permissions UI
         setupPermissions(doc);
@@ -240,12 +248,77 @@ function setupChat(doc: RmlDocument): void {
 
     if (chatInput) {
         chatInput.addEventListener("keydown", (ev: RmlEvent) => {
-            // RmlUI KI_RETURN = 72
+            // RmlUI KI_RETURN = 72, KI_TAB = 70
             if (ev.keyIdentifier === 72) {
                 sendChatMessage();
+            } else if (ev.keyIdentifier === 70 && suggestCanComplete && suggestMatches.length > 0) {
+                // Keep Tab from moving focus to the Send button.
+                ev.stopPropagation();
+                completeSuggestion(0);
             }
         });
+        chatInput.addEventListener("change", (ev: RmlEvent) => {
+            const value = ev.params ? ev.params.value : undefined;
+            updateSuggestions(typeof value === "string" ? value : chatInput.getAttribute("value") || "");
+        });
     }
+}
+
+// --- Command autocomplete ---
+// Typing "/" lists the commands this admin's level allows, narrowing as they
+// type. Tab or a click fills in the name. Once the name is complete the list
+// becomes that one command's usage line, as a reminder of its arguments.
+
+function updateSuggestions(text: string): void {
+    suggestMatches = [];
+    suggestCanComplete = false;
+    if (text.charAt(0) === "/") {
+        const space: number = text.search(/\s/);
+        const word: string = (space < 0 ? text.substring(1) : text.substring(1, space)).toLowerCase();
+        for (let i: number = 0; i < commandList.length; i++) {
+            const entry: CommandEntry = commandList[i];
+            const names: string[] = [entry.name].concat(entry.aliases || []);
+            const hit: boolean = space < 0
+                ? names.some((name: string) => name.indexOf(word) === 0)
+                : names.indexOf(word) >= 0;
+            if (hit && suggestMatches.length < SUGGEST_MAX) suggestMatches.push(entry);
+        }
+        suggestCanComplete = space < 0;
+    }
+    renderSuggestions();
+}
+
+function renderSuggestions(): void {
+    if (!adminDoc) return;
+    const box: RmlElement | null = adminDoc.getElementById("chatSuggest");
+    if (!box) return;
+    box.setProperty("display", suggestMatches.length > 0 ? "block" : "none");
+    let rmlStr: string = "";
+    for (let i: number = 0; i < suggestMatches.length; i++) {
+        const entry: CommandEntry = suggestMatches[i];
+        // The first row is what Tab picks.
+        rmlStr += '<div id="suggest-' + i + '" class="' + (i === 0 && suggestCanComplete ? "admin-suggest-row-on" : "admin-suggest-row") + '">'
+            + '<span class="admin-suggest-usage">' + escapeRml(entry.usage) + '</span>'
+            + '<span class="admin-empty">' + escapeRml(entry.description) + '</span></div>';
+    }
+    box.innerRML = rmlStr;
+    if (!suggestCanComplete) return;
+    for (let i: number = 0; i < suggestMatches.length; i++) {
+        const index: number = i;
+        const row: RmlElement | null = adminDoc.getElementById("suggest-" + i);
+        if (row) row.addEventListener("click", () => completeSuggestion(index));
+    }
+}
+
+function completeSuggestion(index: number): void {
+    if (!adminDoc || index >= suggestMatches.length) return;
+    const chatInput: RmlElement | null = adminDoc.getElementById("chatInput");
+    if (!chatInput) return;
+    const text: string = "/" + suggestMatches[index].name + " ";
+    chatInput.setAttribute("value", text);
+    chatInput.focus();
+    chatInput.setSelectionRange(text.length, text.length);
+    updateSuggestions(text);
 }
 
 function sendChatMessage(): void {
@@ -256,16 +329,19 @@ function sendChatMessage(): void {
     if (text.trim().length === 0) return;
     if (handleNpcCommand(text.trim())) {
         chatInput.setAttribute("value", "");
+        updateSuggestions("");
         return;
     }
     if (text.trim().charAt(0) === "/") {
         appendLine(">", text.trim());
         triggerServer("adminRunCommand", text.trim());
         chatInput.setAttribute("value", "");
+        updateSuggestions("");
         return;
     }
     triggerServer("adminSendChat", text);
     chatInput.setAttribute("value", "");
+    updateSuggestions("");
 }
 
 // --- /npc Console Commands ---
@@ -579,6 +655,11 @@ function adminInit(level: number): void {
     isAdmin = true;
     myLevel = typeof level === "number" ? level : 0;
     console.log("[Admin] Console ready. Press F12 to toggle.");
+}
+
+/** @trigger */
+function adminCommandsState(json: string): void {
+    commandList = JSON.parse(json);
 }
 
 /** @trigger */

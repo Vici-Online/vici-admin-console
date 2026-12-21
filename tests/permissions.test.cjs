@@ -62,7 +62,7 @@ function world({ users = {}, configured = [] } = {}) {
     const act = async (issuer, ...args) => { sent.length = 0; core.onAdminPermsAction(issuer, ...args); await tick(); return sent.slice(); };
     const status = out => (out.find(m => m[1] === 'adminPermsStatus') || [])[2];
     const people = out => JSON.parse(out.findLast(m => m[1] === 'adminPermsState')[2]);
-    return { core, users, types, folders, runtime, act, status, people };
+    return { core, users, types, folders, runtime, act, status, people, sent: () => sent.slice() };
 }
 
 test('only level 5 gets past the Permissions tab', async () => {
@@ -159,6 +159,8 @@ function client(level) {
         setAttribute(name, v) { if (name === 'value') this.value = v; },
         setProperty(name, v) { this.style[name] = v; },
         click() { this.listeners.click(); },
+        focus() {}, setSelectionRange(start, end) { this.caret = [start, end]; },
+        fire(type, event = {}) { this.listeners[type]({ params: {}, stopPropagation() { event.stopped = true; }, ...event }); return event; },
     });
     const doc = { getElementById: id => element(id) };
     const context = vm.createContext({ console, triggerServer: (...args) => sent.push(args),
@@ -230,4 +232,53 @@ test('a level 5 can walk through every Permissions screen', async () => {
     c.rendered('permsDetail');
     c.element('perms-remove').click();
     assert.deepEqual(c.sent.at(-1).slice(0, 3), ['adminPermsAction', 'remove', 'anim']);
+});
+
+test('the command list a console gets matches its level', async () => {
+    const w = world({ users: { low: 1, top: 5 } });
+    w.core.onAdminRegisterCommand({ name: 'goto', level: 1, usage: '/goto <username>', description: 'Warp to a player', aliases: ['tp'] });
+    w.core.onAdminRegisterCommand({ name: 'heal', level: 3, usage: '/heal "username" 20' });
+    const names = async who => { const out = await w.act(who, 'list'); w.core.onAdminCommandListRequest(who); await tick(); return JSON.parse(w.sent().at(-1)[2]).map(e => e.name); };
+    assert.deepEqual(await names('low'), ['help', 'goto']);
+    assert.deepEqual(await names('top'), ['help', 'npc', 'level', 'goto', 'heal']);
+});
+
+test('typing a slash suggests commands; Tab or a click completes the name', async () => {
+    const c = client(3);
+    c.context.onKeyPressed('f12');
+    await tick();
+    assert.deepEqual(c.sent.at(-1), ['adminCommandList']);
+    c.context.adminCommandsState(JSON.stringify([
+        { name: 'help', usage: '/help', description: 'Show this list', aliases: [] },
+        { name: 'goto', usage: '/goto <username>', description: 'Warp yourself to a player', aliases: ['tp', 'warp'] },
+        { name: 'heal', usage: '/heal "username" 20', description: "Restore a player's HP", aliases: [] },
+    ]));
+    const input = c.element('chatInput'), box = c.element('chatSuggest');
+    const type = text => { input.value = text; input.fire('change', { params: { value: text } }); return c.rendered('chatSuggest'); };
+
+    assert.equal(type('hello'), '');
+    assert.equal(box.style.display, 'none');
+    assert.match(type('/'), /\/help[\s\S]*\/goto[\s\S]*\/heal/);
+    assert.equal(box.style.display, 'block');
+    assert.doesNotMatch(type('/he'), /goto/);
+    assert.match(type('/t'), /\/goto &lt;username&gt;/);          // found through its alias
+
+    type('/he');
+    assert.equal(input.fire('keydown', { keyIdentifier: 70 }).stopped, true); // Tab stays in the box
+    assert.equal(input.value, '/help ');
+    assert.deepEqual(input.caret, [6, 6]);
+
+    type('/h');
+    c.element('suggest-1').click();
+    assert.equal(input.value, '/heal ');
+    assert.match(c.rendered('chatSuggest'), /Restore a player/);      // now a usage reminder
+    assert.equal(input.fire('keydown', { keyIdentifier: 70 }).stopped, undefined); // nothing left to complete
+    assert.equal(input.value, '/heal ');
+
+    type('/nosuch');
+    assert.equal(box.style.display, 'none');
+    type('/heal "bob" 20');
+    input.fire('keydown', { keyIdentifier: 72 });
+    assert.deepEqual(c.sent.at(-1), ['adminRunCommand', '/heal "bob" 20']);
+    assert.equal(box.style.display, 'none');
 });
