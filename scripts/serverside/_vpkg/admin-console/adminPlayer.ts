@@ -4,12 +4,12 @@
 let gameSuperadmin = false;
 
 function onLoad(pl: ServerPlayer): void {
-    gameLevel().then((level: number) => {
+    withLevel((level: number) => {
         gameSuperadmin = level >= 4;
         // Level 0 is not an admin at all: the console stays shut.
         if (level < 1) return console.log("[AdminPlayer] Not an admin: " + pl.username);
         console.log("[AdminPlayer] Admin confirmed: " + pl.username + " (level " + level + ")");
-        player.triggerClient("adminInit", level);
+        pl.triggerClient("adminInit", level);
     });
 }
 
@@ -24,16 +24,22 @@ function adminHello(): void {
 
 // --- Levels ---
 
-// This player's game admin level, 0 for none. Same rule as the root script:
-// configured devAdmins are 5, otherwise only the table gives a level.
-function gameLevel(): Promise<number> {
+// Calls use with this player's game admin level, 0 for none. Same rule as the
+// root script: configured devAdmins are 5, otherwise only the table gives one.
+//
+// Not a promise on purpose. This script is shared by every admin and the
+// engine swaps `player` and the script's variables in per call; it restores
+// them for a database result, but not for a plain resolved promise. A
+// configured admin's level is known at once, so use runs right here, while
+// this player is still the current one.
+function withLevel(use: (level: number) => void): void {
     const wanted = player.username.toLowerCase();
-    if (dev.admins.listConfigured().some((name: string) => name.toLowerCase() === wanted)) return Promise.resolve(5);
-    return db.query("SELECT level FROM admin_users WHERE username = ? COLLATE NOCASE", player.username)
+    if (dev.admins.listConfigured().some((name: string) => name.toLowerCase() === wanted)) return use(5);
+    db.query("SELECT level FROM admin_users WHERE username = ? COLLATE NOCASE", player.username)
         .then((rows: DbRow[]) => {
-            if (rows.length === 0) return 0;
+            if (rows.length === 0) return use(0);
             const level = Number(rows[0].level);
-            return Number.isInteger(level) && level >= 1 && level <= 5 ? level : 1;
+            use(Number.isInteger(level) && level >= 1 && level <= 5 ? level : 1);
         });
 }
 
@@ -46,11 +52,12 @@ function adminSendChat(text: string): void {
     const sender: string = (nickname && typeof nickname === "string")
         ? nickname : player.username;
     const username: string = player.username;
-    gameLevel().then((level: number) => {
+    const me: ServerPlayer = player;
+    withLevel((level: number) => {
         if (level >= 1) return notifyServer("adminDeliverGameChat", username, sender, msg);
         // Developers get the console for files without being game admins. Say
         // so, instead of swallowing what they typed.
-        player.triggerClient("adminConsoleLine", "You don't have permission to chat here. Console chat is for game admins; ask a level 5 admin for a level.");
+        me.triggerClient("adminConsoleLine", "You don't have permission to chat here. Console chat is for game admins; ask a level 5 admin for a level.");
     });
 }
 
