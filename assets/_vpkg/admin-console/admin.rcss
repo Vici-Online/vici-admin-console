@@ -186,9 +186,49 @@
     border-color: #7FC8F0;
 }
 
-/* Chat */
+/* Scrollbars. This RmlUi build draws none unless they are styled, which
+   leaves a scrolling list looking like it is simply cut off. */
+#adminWindow scrollbarvertical {
+    width: 8dp;
+    margin: 2dp;
+}
+
+#adminWindow scrollbarvertical slidertrack {
+    background-color: #222B3B;
+}
+
+#adminWindow scrollbarvertical sliderbar {
+    background-color: #3A475C;
+    border-radius: 2dp;
+    min-height: 16dp;
+}
+
+#adminWindow scrollbarvertical sliderbar:hover,
+#adminWindow scrollbarvertical sliderbar:active {
+    background-color: #7FC8F0;
+}
+
+#adminWindow scrollbarvertical sliderarrowdec,
+#adminWindow scrollbarvertical sliderarrowinc {
+    width: 0;
+    height: 0;
+}
+
+/* Chat. The message list is pinned to the pane's edges instead of sized by
+   flex: a flex item here grows with its content, so it never had anything to
+   scroll and long output just ran off the bottom of the window. */
+#content-chat {
+    position: relative;
+}
+
 .admin-chat-messages {
-    overflow: auto;
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    bottom: 38dp;
+    display: block;
+    overflow-y: auto;
     padding: 8dp 12dp;
 }
 
@@ -207,9 +247,15 @@
 }
 
 .admin-chat-input-row {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 38dp;
+    box-sizing: border-box;
     background-color: #222B3B;
     border-top: 1dp #3A475C;
-    padding: 6dp 8dp;
+    padding: 5dp 8dp;
 }
 
 /* Permissions: what anyone below level 5 sees */
