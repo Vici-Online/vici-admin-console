@@ -136,3 +136,21 @@ admins get two consoles), then delete `scripts/serverside/admin/`, `scripts/clie
 `ViciDefaults/rml/admin/`. Chat commands that lived in the old `adminCore.ts`
 are not part of this package; keep them in a game script that handles
 `onPlayerChatsCommand`.
+
+## Releasing
+
+Releases are cut by CI, not by hand. Every commit, and every pull request
+title, starts with one of these prefixes; a pull request fails its check
+otherwise.
+
+| Prefix | Release |
+| --- | --- |
+| `major:` | 1.2.3 becomes 2.0.0 |
+| `minor:` or `feat:` | 1.2.3 becomes 1.3.0 |
+| `patch:` or `fix:` | 1.2.3 becomes 1.2.4 |
+| `docs:` `chore:` `test:` `refactor:` `ci:` | none |
+
+On each push to `main`, after the tests pass, CI takes the largest bump asked
+for by any commit since the last tag, writes that version into
+`vici-package.json`, and pushes the tag. A game then picks it up with
+`packages.update`.
