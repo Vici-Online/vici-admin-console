@@ -1,0 +1,69 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --global esbuild
+      - name: Package tests
+        run: for t in tests/*.test.cjs; do node "$t"; done
+      - name: Release script tests
+        run: .github/scripts/next-version.test.sh
+      # Every commit and the PR title (the subject of a squash merge) must
+      # start with an approved prefix, so the release job can read the bump.
+      - name: Commit prefixes
+        if: github.event_name == 'pull_request'
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          BASE: origin/${{ github.base_ref }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          approved='^(major|minor|feat|patch|fix|docs|chore|test|refactor|ci): .+'
+          bad=$( { echo "$PR_TITLE"; git log --no-merges --format=%s "$BASE..$HEAD_SHA"; } | grep -Ev "$approved" || true)
+          if [ -n "$bad" ]; then
+            echo "These need a prefix (major: minor: feat: patch: fix: docs: chore: test: refactor: ci:):"
+            echo "$bad"
+            exit 1
+          fi
+
+  # On main: bump vici-package.json and tag, when a commit since the last tag
+  # asks for it. A push made with GITHUB_TOKEN does not start another run.
+  release:
+    needs: test
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    concurrency: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Bump and tag
+        run: |
+          last=$(git describe --tags --abbrev=0 --match 'v[0-9]*')
+          next=$(git log --no-merges --format=%s "$last..HEAD" | .github/scripts/next-version.sh "${last#v}")
+          if [ -z "$next" ]; then
+            echo "No release: no major/minor/feat/patch/fix commit since $last."
+            exit 0
+          fi
+          sed -i -E "s/(\"version\": *\")[^\"]+/\1$next/" vici-package.json
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git diff --quiet || git commit -am "chore: release v$next"
+          git tag -a "v$next" -m "admin-console v$next"
+          git push --atomic origin HEAD:main "v$next"
