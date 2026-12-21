@@ -403,7 +403,7 @@ function renderFileList(): void {
     }
 
     if (sorted.length === 0) {
-        rmlStr = '<div class="admin-files-row"><span class="admin-files-name" style="color: #8A6040;">Empty directory</span></div>';
+        rmlStr = '<div class="admin-files-row"><span class="admin-files-name admin-empty">Empty directory</span></div>';
     }
 
     container.innerRML = rmlStr;
@@ -543,7 +543,7 @@ function renderPermsList(): void {
         rmlStr += '<div class="admin-perms-user">' + escapeRml(user.username) + '</div>';
 
         if (user.permissions.length === 0) {
-            rmlStr += '<div class="admin-perms-entry"><span class="admin-perms-perm" style="color: #8A6040;">No permissions</span></div>';
+            rmlStr += '<div class="admin-perms-entry"><span class="admin-perms-perm admin-empty">No permissions</span></div>';
         }
 
         for (let p: number = 0; p < user.permissions.length; p++) {
