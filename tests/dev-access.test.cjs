@@ -12,7 +12,7 @@ test('boot and first login preserve game role without granting development acces
     const calls = [];
     const db = {
         exec: async () => {},
-        query: async sql => sql.includes('COUNT(*)') ? [{ cnt: 0 }] : sql.includes('pragma_table_info') ? [{ name: 'level' }] : [{ username: 'legacy', permission: 'files:rw:/' }],
+        query: async sql => sql.includes('COUNT(*)') ? [{ cnt: 0 }] : sql.includes('pragma_table_info') ? [{ name: 'level' }] : sql.includes('admin_file_types') ? [] : [{ username: 'legacy', permission: 'files:rw:/' }],
         run: async (...args) => { calls.push(args); },
     };
     const context = { db, dev: { admins: { has: () => false, listConfigured: () => [] }, permissions: { grantUser: (...args) => calls.push(args) } }, console, notifyServer: () => {} };
@@ -26,6 +26,16 @@ test('boot and first login preserve game role without granting development acces
     assert.equal(calls.length, 1);
     assert.match(calls[0][0], /INSERT OR IGNORE INTO admin_users/);
     assert.equal(calls[0][3], 5);
+});
+
+test('a developer with no admin level does not get the console', async () => {
+    const calls = [];
+    const db = { query: async sql => sql.includes('COUNT(*)') ? [{ cnt: 1 }] : [] };
+    const dev = { admins: { has: () => true, listConfigured: () => [] } };
+    const core = vm.createContext({ db, dev, console, notifyServer: () => {} });
+    vm.runInContext(source, core);
+    await core.onPlayerLogin({ username: 'dev', addScript: s => calls.push(s) });
+    assert.deepEqual(calls, []);
 });
 
 const playerSource = execFileSync(esbuild, [path.resolve(__dirname, '../scripts/serverside/_vpkg/admin-console/adminPlayer.ts')], { encoding: 'utf8' });
@@ -46,54 +56,10 @@ function equipped() {
     return { context, state, calls, messages };
 }
 
-test('full access is required for grant changes and checked live', () => {
-    const { context, state, calls, messages } = equipped();
-    context.adminPermsGrant('bob', 'files:rw:/allowed');
-    assert.equal(calls.length, 0);
-    state.full = true;
-    context.adminPermsGrant('bob', 'files:rw:/allowed');
-    assert.equal(calls.length, 1);
-    state.fail = true;
-    const before = messages.length;
-    context.adminPermsGrant('bob', 'files:rw:/allowed');
-    assert.equal(messages.length, before);
-    state.fail = false;
-    state.full = false;
-    context.adminPermsGrant('bob', 'files:rw:/allowed');
-    assert.equal(calls.length, 1);
-});
 
 
 
-test('full developer is equipped and initialized without a game role', async () => {
-    const calls = [], messages = [];
-    const db = { query: async sql => sql.includes('COUNT(*)') ? [{cnt: 1}] : [] };
-    const player = { username: 'owner', addScript: s => calls.push(s), triggerClient: (...args) => messages.push(args) };
-    const dev = { admins: { has: () => true, listConfigured: () => [] }, permissions: { listUser: () => [] } };
-    const core = vm.createContext({ db, player, dev, console, notifyServer: () => {} });
-    vm.runInContext(source, core);
-    await core.onPlayerLogin(player);
-    assert.deepEqual(calls, ['_vpkg/admin-console/adminPlayer']);
-    const equippedContext = vm.createContext({ db, player, dev, console });
-    vm.runInContext(playerSource, equippedContext);
-    equippedContext.onLoad(player);
-    await new Promise(resolve => setImmediate(resolve));
-    assert.equal(messages.some(m => m[0] === 'adminInit'), true);
-    equippedContext.adminNpcCount();
-    assert.equal(messages.at(-1)[0], 'adminNpcDenied');
-});
 
-test('game admin level 4 can use /npc but gets no development management', async () => {
-    const { context, calls, messages } = equipped();
-    context.db.query = async sql => sql.includes('SELECT level') ? [{ level: 4 }] : [{ username: 'game' }];
-    context.getNpcs = () => [];
-    context.onLoad(context.player);
-    await new Promise(resolve => setImmediate(resolve));
-    context.adminNpcCount();
-    assert.equal(messages.at(-1)[0], 'adminNpcCountResult');
-    context.adminPermsGrant('bob', 'files:rw:/');
-    assert.equal(calls.length, 0);
-});
 
 
 test('admin chat requires live game membership, including after developer demotion', async () => {
@@ -156,6 +122,8 @@ function commandWorld(levels, configured = []) {
     };
     const core = vm.createContext({ console, db, notifyServer, dev: { admins: { listConfigured: () => configured } },
         getServerPlayer: username => ({ triggerClient: (script, fn, text) => lines.push([username, text]) }) });
+    core.dev.permissions = { revokeUser: () => {} };
+    core.dev.admins.clearRuntime = () => {};
     vm.runInContext(source, core);
     const game = vm.createContext({ console, notifyServer, module: { exports: {} } });
     vm.runInContext('var exports = module.exports;' + helperSource, game);
@@ -217,7 +185,7 @@ test('/level is superadmin only, cannot touch configured admins or yourself', as
     assert.equal(world.writes.length, 0);
     assert.match(await say('boss', '/level bob 2'), /bob is now a level 2 admin/);
     assert.deepEqual(world.writes.at(-1).slice(1), ['bob', 'boss', 2]);
-    assert.match(await say('boss', '/level bob 0'), /no longer a game admin/);
+    assert.match(await say('boss', '/level bob 0'), /removed and has no access/);
 });
 
 test('configured devAdmins are level 5; runtime developers must be told they cannot chat', async () => {
@@ -233,4 +201,29 @@ test('configured devAdmins are level 5; runtime developers must be told they can
     context.adminSendChat('hello');
     await tick();
     assert.equal(broadcasts.length, 1);
+});
+
+test('the console opens from level 1, /npc needs level 4, and the Permissions tab only forwards', async () => {
+    const { context, messages } = equipped();
+    const hooks = [];
+    context.notifyServer = (...args) => hooks.push(args);
+    context.getNpcs = () => [];
+    let level = 0;
+    context.db.query = async () => level ? [{ level }] : [];
+    context.onLoad(context.player);
+    await tick();
+    assert.equal(messages.length, 0);                      // level 0: no adminInit, console stays shut
+    level = 3;
+    context.onLoad(context.player);
+    await tick();
+    assert.deepEqual(messages.at(-1), ['adminInit', 3]);
+    context.adminNpcCount();
+    assert.equal(messages.at(-1)[0], 'adminNpcDenied');
+    level = 4;
+    context.onLoad(context.player);
+    await tick();
+    context.adminNpcCount();
+    assert.equal(messages.at(-1)[0], 'adminNpcCountResult');
+    context.adminPermsAction('addFolder', 'bob', '/', 'rw');
+    assert.deepEqual(hooks.at(-1), ['onAdminPermsAction', 'admin', 'addFolder', 'bob', '/', 'rw']);
 });

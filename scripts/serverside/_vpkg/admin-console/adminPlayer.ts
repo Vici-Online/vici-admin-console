@@ -4,15 +4,13 @@
 let gameSuperadmin = false;
 
 function onLoad(pl: ServerPlayer): void {
-    db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", pl.username)
-        .then((rows: DbRow[]) => {
-            if (rows.length > 0 || dev.admins.has(pl.username)) {
-                loadPermissions().then(() => player.triggerClient("adminInit"));
-                console.log("[AdminPlayer] Admin confirmed: " + pl.username);
-            } else {
-                console.log("[AdminPlayer] Not an admin: " + pl.username);
-            }
-        });
+    gameLevel().then((level: number) => {
+        gameSuperadmin = level >= 4;
+        // Level 0 is not an admin at all: the console stays shut.
+        if (level < 1) return console.log("[AdminPlayer] Not an admin: " + pl.username);
+        console.log("[AdminPlayer] Admin confirmed: " + pl.username + " (level " + level + ")");
+        player.triggerClient("adminInit", level);
+    });
 }
 
 function onUnload(pl: ServerPlayer): void {
@@ -24,11 +22,7 @@ function adminHello(): void {
     onLoad(player);
 }
 
-// --- Permission Helpers ---
-
-function loadPermissions(): Promise<void> {
-    return gameLevel().then((level: number) => { gameSuperadmin = level >= 4; });
-}
+// --- Levels ---
 
 // This player's game admin level, 0 for none. Same rule as the root script:
 // configured devAdmins are 5, otherwise only the table gives a level.
@@ -41,19 +35,6 @@ function gameLevel(): Promise<number> {
             const level = Number(rows[0].level);
             return Number.isInteger(level) && level >= 1 && level <= 5 ? level : 1;
         });
-}
-
-function parseFilePermission(perm: string): { access: string; path: string } | null {
-    const match = /^files:(read|rw):(.+)$/.exec(perm);
-    if (!match || !validPath(match[2])) return null;
-    return { access: match[1], path: match[2] };
-}
-
-function validPath(path: string): boolean {
-    if (typeof path !== "string" || !path.startsWith("/") || path.includes("\\")) return false;
-    if (path === "/") return true;
-    return path.substring(1).split("/").every((part: string, i: number, parts: string[]) =>
-        (part.length > 0 || i === parts.length - 1) && part !== "." && part !== ".." && !part.startsWith("."));
 }
 
 // --- Chat ---
@@ -73,40 +54,11 @@ function adminSendChat(text: string): void {
     });
 }
 
-// --- Permission Management Triggers ---
-
-function adminPermsListUsers(): void {
-    if (!dev.admins.has(player.username)) return;
-    const grants = dev.permissions.listAll();
-    const users = Object.keys(grants).map((username: string) => ({
-        username: username,
-        permissions: grants[username].map((entry: DevPermEntry) => "files:" + entry.mode + ":" + entry.path)
-    }));
-    player.triggerClient("adminPermsListResult", JSON.stringify(users));
-}
-
-function adminPermsGrant(targetUser: string, permission: string): void {
-    if (!dev.admins.has(player.username)) return;
-    const parsed = parseFilePermission(permission);
-    if (!parsed) return;
-    try {
-        dev.permissions.addEntry(targetUser, { path: parsed.path, mode: parsed.access as "read" | "rw" });
-        adminPermsListUsers();
-    } catch (e) {
-        console.log("[admin] grant failed: " + (e as Error).message);
-    }
-}
-
-function adminPermsRevoke(targetUser: string, permission: string): void {
-    if (!dev.admins.has(player.username)) return;
-    const parsed = parseFilePermission(permission);
-    if (!parsed) return;
-    try {
-        dev.permissions.removeEntry(targetUser, { path: parsed.path, mode: parsed.access as "read" | "rw" });
-        adminPermsListUsers();
-    } catch (e) {
-        console.log("[admin] revoke failed: " + (e as Error).message);
-    }
+// --- Permissions tab ---
+// The root script owns people, levels and file rules, and checks that the
+// caller is level 5. This only passes the request on under the verified name.
+function adminPermsAction(action: string, a?: unknown, b?: unknown, c?: unknown): void {
+    if (typeof action === "string") notifyServer("onAdminPermsAction", player.username, action, a, b, c);
 }
 
 // --- Console commands ---

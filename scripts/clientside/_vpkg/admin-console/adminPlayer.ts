@@ -30,9 +30,25 @@ let activeTab: string = "chat";
 // Chat state (client-local, not persisted)
 let chatMessages: { sender: string; text: string }[] = [];
 
-// Permissions management state
-let permsUsers: { username: string; permissions: string[] }[] = [];
-let permsInitialized: boolean = false;
+// This admin's level (1-5), sent by the server with adminInit.
+let myLevel: number = 0;
+
+// Permissions tab state
+interface PermsPerson {
+    username: string;
+    level: number;
+    fixed: boolean;   // level 5 from the server configuration: shown, never editable
+    folders: { path: string; mode: string }[];
+    types: { extension: string; mode: string }[];
+}
+const PERMS_TYPES: string[] = [".vani", ".png", ".ts", ".rml", ".rcss", ".vmap", ".json"];
+let permsPeople: PermsPerson[] = [];
+let permsSelected: string = "";
+let permsMode: string = "detail";   // "detail" | "folder" | "type"
+let permsBrowsePath: string = "/";
+let permsBrowseFolders: string[] = [];
+let permsChosenType: string = PERMS_TYPES[0];
+let permsStatusText: string = "";
 
 // --- Lifecycle ---
 
@@ -206,11 +222,8 @@ function switchTab(tabId: string): void {
         }
     }
 
-    // Lazy-load permissions on first switch
-    if (tabId === "permissions" && !permsInitialized) {
-        permsInitialized = true;
-        triggerServer("adminPermsListUsers");
-    }
+    // Always ask again: someone else may have changed things.
+    if (tabId === "permissions" && myLevel >= 5) triggerServer("adminPermsAction", "list");
 }
 
 // --- Chat ---
@@ -340,90 +353,231 @@ function renderChatMessages(): void {
     container.scrollTop = container.scrollHeight;
 }
 
-// --- Permissions Management ---
+// --- Permissions tab ---
+// Level 5 only. People on the left, the selected person on the right. The
+// right side has three modes: the person's details, a folder browser for
+// "Add a folder", and a type picker for "Add a file type". Every change goes
+// to the server, which answers with the fresh list and a line for the footer.
+
+function permsEl(id: string): RmlElement | null {
+    return adminDoc ? adminDoc.getElementById(id) : null;
+}
+
+function permsClick(id: string, handler: () => void): void {
+    const el: RmlElement | null = permsEl(id);
+    if (el) el.addEventListener("click", handler);
+}
+
+function permsAct(action: string, a?: string, b?: string | number, c?: string): void {
+    triggerServer("adminPermsAction", action, a, b, c);
+}
+
+function permsWords(mode: string): string {
+    return mode === "rw" ? "read + write" : "read";
+}
+
+function permsPerson(): PermsPerson | null {
+    for (let i: number = 0; i < permsPeople.length; i++) {
+        if (permsPeople[i].username === permsSelected) return permsPeople[i];
+    }
+    return null;
+}
 
 function setupPermissions(doc: RmlDocument): void {
-    const refreshBtn: RmlElement | null = doc.getElementById("permsRefreshBtn");
-    if (refreshBtn) {
-        refreshBtn.addEventListener("click", () => {
-            triggerServer("adminPermsListUsers");
-        });
-    }
+    const allowed: boolean = myLevel >= 5;
+    const denied: RmlElement | null = doc.getElementById("permsDenied");
+    const main: RmlElement | null = doc.getElementById("permsMain");
+    if (denied) denied.setProperty("display", allowed ? "none" : "flex");
+    if (main) main.setProperty("display", allowed ? "flex" : "none");
+    if (!allowed) return;
 
-    const grantBtn: RmlElement | null = doc.getElementById("permsGrantBtn");
-    if (grantBtn) {
-        grantBtn.addEventListener("click", () => {
-            grantPermission();
-        });
-    }
+    permsClick("permsAddBtn", () => {
+        const input: RmlElement | null = permsEl("permsUserInput");
+        if (!input) return;
+        const username: string = (input.getAttribute("value") || "").trim();
+        if (username.length === 0) return;
+        permsSelected = username;
+        permsMode = "detail";
+        permsAct("add", username);
+        input.setAttribute("value", "");
+    });
+    renderPerms();
 }
 
-function grantPermission(): void {
-    if (!adminDoc) return;
-    const userInput: RmlElement | null = adminDoc.getElementById("permsUserInput");
-    const permInput: RmlElement | null = adminDoc.getElementById("permsPermInput");
-    if (!userInput || !permInput) return;
-
-    const username: string = (userInput.getAttribute("value") || "").trim();
-    const perm: string = (permInput.getAttribute("value") || "").trim();
-    if (username.length === 0 || perm.length === 0) return;
-
-    triggerServer("adminPermsGrant", username, perm);
-    userInput.setAttribute("value", "");
-    permInput.setAttribute("value", "");
+function renderPerms(): void {
+    renderPermsPeople();
+    renderPermsDetail();
+    const status: RmlElement | null = permsEl("permsStatus");
+    if (status) status.innerRML = escapeRml(permsStatusText);
 }
 
-function renderPermsList(): void {
-    if (!adminDoc) return;
-    const container: RmlElement | null = adminDoc.getElementById("permsList");
+function renderPermsPeople(): void {
+    const container: RmlElement | null = permsEl("permsPeople");
     if (!container) return;
-
     let rmlStr: string = "";
-    let btnIdx: number = 0;
+    for (let i: number = 0; i < permsPeople.length; i++) {
+        const person: PermsPerson = permsPeople[i];
+        rmlStr += '<div id="perms-person-' + i + '" class="' + (person.username === permsSelected ? "admin-perms-person-on" : "admin-perms-person") + '">'
+            + '<span class="admin-perms-name">' + escapeRml(person.username) + '</span>'
+            + '<span class="admin-empty">' + person.level + '</span></div>';
+    }
+    if (permsPeople.length === 0) rmlStr = '<div class="admin-perms-row"><span class="admin-empty">Nobody yet.</span></div>';
+    container.innerRML = rmlStr;
+    for (let i: number = 0; i < permsPeople.length; i++) {
+        const username: string = permsPeople[i].username;
+        permsClick("perms-person-" + i, () => {
+            permsSelected = username;
+            permsMode = "detail";
+            renderPerms();
+        });
+    }
+}
 
-    for (let u: number = 0; u < permsUsers.length; u++) {
-        const user = permsUsers[u];
-        rmlStr += '<div class="admin-perms-user">' + escapeRml(user.username) + '</div>';
+function renderPermsDetail(): void {
+    const container: RmlElement | null = permsEl("permsDetail");
+    if (!container) return;
+    const person: PermsPerson | null = permsPerson();
+    if (!person) {
+        container.innerRML = '<div class="admin-perms-row"><span class="admin-empty">Select a person, or add one on the left.</span></div>';
+        return;
+    }
+    if (permsMode === "folder") return renderPermsFolderPicker(container, person);
+    if (permsMode === "type") return renderPermsTypePicker(container, person);
 
-        if (user.permissions.length === 0) {
-            rmlStr += '<div class="admin-perms-entry"><span class="admin-perms-perm admin-empty">No permissions</span></div>';
-        }
-
-        for (let p: number = 0; p < user.permissions.length; p++) {
-            const perm: string = user.permissions[p];
-            rmlStr += '<div class="admin-perms-entry">'
-                + '<span class="admin-perms-perm">' + escapeRml(perm) + '</span>'
-                + '<button id="revoke-btn-' + btnIdx + '" class="admin-perms-revoke-btn">X</button>'
-                + '</div>';
-            btnIdx++;
-        }
+    const name: string = escapeRml(person.username);
+    if (person.fixed) {
+        container.innerRML = '<div class="admin-perms-row"><span class="admin-perms-title">' + name + '</span></div>'
+            + '<div class="admin-perms-row"><span>Level 5, with access to every file.</span></div>'
+            + '<div class="admin-perms-row"><span class="admin-empty">Set in the server configuration, so it cannot be changed here.</span></div>';
+        return;
     }
 
+    let rmlStr: string = '<div class="admin-perms-row"><span class="admin-perms-title">' + name + '</span>'
+        + '<button id="perms-remove" class="admin-btn-danger">Remove person</button></div>'
+        + '<div class="admin-perms-row"><span class="admin-perms-grow">Admin level</span>'
+        + '<button id="perms-level-down" class="' + (person.level > 1 ? "admin-btn" : "admin-btn-off") + '">-</button>'
+        + '<span class="admin-perms-level">' + person.level + '</span>'
+        + '<button id="perms-level-up" class="' + (person.level < 5 ? "admin-btn" : "admin-btn-off") + '">+</button></div>'
+        + '<div class="admin-perms-heading">File access (through the VS Code extension)</div>';
+    for (let i: number = 0; i < person.types.length; i++) {
+        rmlStr += '<div class="admin-perms-row"><span class="admin-perms-grow">' + escapeRml(person.types[i].extension) + ' files, anywhere</span>'
+            + '<span class="admin-empty admin-perms-gap">' + permsWords(person.types[i].mode) + '</span>'
+            + '<button id="perms-type-x-' + i + '" class="admin-btn-danger">X</button></div>';
+    }
+    for (let i: number = 0; i < person.folders.length; i++) {
+        rmlStr += '<div class="admin-perms-row"><span class="admin-perms-grow">' + escapeRml(person.folders[i].path) + '</span>'
+            + '<span class="admin-empty admin-perms-gap">' + permsWords(person.folders[i].mode) + '</span>'
+            + '<button id="perms-folder-x-' + i + '" class="admin-btn-danger">X</button></div>';
+    }
+    if (person.types.length + person.folders.length === 0) {
+        rmlStr += '<div class="admin-perms-row"><span class="admin-empty">No file access.</span></div>';
+    }
+    rmlStr += '<div class="admin-perms-row"><button id="perms-add-folder" class="admin-btn admin-perms-gap">Add a folder</button>'
+        + '<button id="perms-add-type" class="admin-btn">Add a file type</button></div>';
     container.innerRML = rmlStr;
 
-    // Attach revoke click listeners
-    btnIdx = 0;
-    for (let u: number = 0; u < permsUsers.length; u++) {
-        const user = permsUsers[u];
-        for (let p: number = 0; p < user.permissions.length; p++) {
-            const username: string = user.username;
-            const perm: string = user.permissions[p];
-            const btn: RmlElement | null = adminDoc.getElementById("revoke-btn-" + btnIdx);
-            if (btn) {
-                btn.addEventListener("click", () => {
-                    triggerServer("adminPermsRevoke", username, perm);
-                });
-            }
-            btnIdx++;
-        }
+    const username: string = person.username;
+    const level: number = person.level;
+    permsClick("perms-remove", () => permsAct("remove", username));
+    if (level > 1) permsClick("perms-level-down", () => permsAct("level", username, level - 1));
+    if (level < 5) permsClick("perms-level-up", () => permsAct("level", username, level + 1));
+    for (let i: number = 0; i < person.types.length; i++) {
+        const extension: string = person.types[i].extension;
+        permsClick("perms-type-x-" + i, () => permsAct("removeType", username, extension));
     }
+    for (let i: number = 0; i < person.folders.length; i++) {
+        const folder = person.folders[i];
+        permsClick("perms-folder-x-" + i, () => permsAct("removeFolder", username, folder.path, folder.mode));
+    }
+    permsClick("perms-add-folder", () => {
+        permsMode = "folder";
+        permsBrowsePath = "/";
+        permsBrowseFolders = [];
+        permsAct("browse", "/");
+        renderPerms();
+    });
+    permsClick("perms-add-type", () => {
+        permsMode = "type";
+        renderPerms();
+    });
+}
+
+// The two buttons that finish a grant, shared by both pickers.
+function permsGrantButtons(question: string): string {
+    return '<div class="admin-perms-row"><span class="admin-empty">' + escapeRml(question) + '</span></div>'
+        + '<div class="admin-perms-row"><button id="perms-grant-read" class="admin-btn-go admin-perms-gap">Read only</button>'
+        + '<button id="perms-grant-rw" class="admin-btn-go">Read + write</button></div>';
+}
+
+function renderPermsFolderPicker(container: RmlElement, person: PermsPerson): void {
+    let rmlStr: string = '<div class="admin-perms-row"><span class="admin-perms-grow">Choose a folder for ' + escapeRml(person.username) + '</span>'
+        + '<button id="perms-cancel" class="admin-btn">Cancel</button></div>'
+        + '<div class="admin-perms-row admin-perms-pathbar">'
+        + '<button id="perms-browse-up" class="' + (permsBrowsePath === "/" ? "admin-btn-off" : "admin-btn") + ' admin-perms-gap">&lt;</button>'
+        + '<span>' + escapeRml(permsBrowsePath) + '</span></div>';
+    for (let i: number = 0; i < permsBrowseFolders.length; i++) {
+        rmlStr += '<div id="perms-folder-' + i + '" class="admin-perms-row admin-perms-folder">'
+            + '<img class="admin-perms-gap" width="16" height="16" src="icons/admin-icon-folder.png" />'
+            + '<span class="admin-perms-name">' + escapeRml(permsBrowseFolders[i]) + '</span></div>';
+    }
+    if (permsBrowseFolders.length === 0) rmlStr += '<div class="admin-perms-row"><span class="admin-empty">No folders inside this one.</span></div>';
+    rmlStr += permsGrantButtons("Grant " + permsBrowsePath + " and everything inside it:");
+    container.innerRML = rmlStr;
+
+    const username: string = person.username;
+    permsClick("perms-cancel", () => { permsMode = "detail"; renderPerms(); });
+    if (permsBrowsePath !== "/") {
+        permsClick("perms-browse-up", () => {
+            const trimmed: string = permsBrowsePath.substring(0, permsBrowsePath.length - 1);
+            permsAct("browse", trimmed.substring(0, trimmed.lastIndexOf("/") + 1));
+        });
+    }
+    for (let i: number = 0; i < permsBrowseFolders.length; i++) {
+        const next: string = permsBrowsePath + permsBrowseFolders[i] + "/";
+        permsClick("perms-folder-" + i, () => permsAct("browse", next));
+    }
+    const grant = (mode: string): void => {
+        permsMode = "detail";
+        permsAct("addFolder", username, permsBrowsePath, mode);
+    };
+    permsClick("perms-grant-read", () => grant("read"));
+    permsClick("perms-grant-rw", () => grant("rw"));
+}
+
+function renderPermsTypePicker(container: RmlElement, person: PermsPerson): void {
+    let rmlStr: string = '<div class="admin-perms-row"><span class="admin-perms-grow">Choose a file type for ' + escapeRml(person.username) + '</span>'
+        + '<button id="perms-cancel" class="admin-btn">Cancel</button></div>'
+        + '<div class="admin-perms-row admin-perms-wrap">';
+    for (let i: number = 0; i < PERMS_TYPES.length; i++) {
+        rmlStr += '<button id="perms-chip-' + i + '" class="' + (PERMS_TYPES[i] === permsChosenType ? "admin-chip-on" : "admin-chip") + '">' + PERMS_TYPES[i] + '</button>';
+    }
+    rmlStr += '</div><div class="admin-perms-row"><span class="admin-empty admin-perms-gap">Or another:</span>'
+        + '<input id="permsTypeOther" type="text" class="admin-chat-input" style="width: 90dp;" placeholder=".ext" /></div>'
+        + permsGrantButtons("Grant every file of that type, anywhere on the server:");
+    container.innerRML = rmlStr;
+
+    const username: string = person.username;
+    permsClick("perms-cancel", () => { permsMode = "detail"; renderPerms(); });
+    for (let i: number = 0; i < PERMS_TYPES.length; i++) {
+        const type: string = PERMS_TYPES[i];
+        permsClick("perms-chip-" + i, () => { permsChosenType = type; renderPerms(); });
+    }
+    const grant = (mode: string): void => {
+        const other: RmlElement | null = permsEl("permsTypeOther");
+        const typed: string = other ? (other.getAttribute("value") || "").trim() : "";
+        permsMode = "detail";
+        permsAct("addType", username, typed.length > 0 ? typed : permsChosenType, mode);
+    };
+    permsClick("perms-grant-read", () => grant("read"));
+    permsClick("perms-grant-rw", () => grant("rw"));
 }
 
 // --- Server Trigger Handlers ---
 
 /** @trigger */
-function adminInit(): void {
+function adminInit(level: number): void {
     isAdmin = true;
+    myLevel = typeof level === "number" ? level : 0;
     console.log("[Admin] Console ready. Press F12 to toggle.");
 }
 
@@ -433,9 +587,31 @@ function adminChatReceive(sender: string, text: string): void {
     renderChatMessages();
 }
 
-function adminPermsListResult(json: string): void {
-    permsUsers = JSON.parse(json);
-    renderPermsList();
+/** @trigger */
+function adminPermsState(json: string): void {
+    permsPeople = JSON.parse(json);
+    if (!permsPerson()) { permsSelected = ""; permsMode = "detail"; }
+    renderPerms();
+}
+
+/** @trigger */
+function adminPermsStatus(text: string): void {
+    permsStatusText = typeof text === "string" ? text : "";
+    renderPerms();
+}
+
+/** @trigger */
+function adminPermsBrowseResult(path: string, json: string): void {
+    permsBrowsePath = path;
+    permsBrowseFolders = JSON.parse(json);
+    renderPerms();
+}
+
+// The server refused: this admin is no longer level 5.
+/** @trigger */
+function adminPermsDenied(): void {
+    myLevel = Math.min(myLevel, 4);
+    if (adminDoc) setupPermissions(adminDoc);
 }
 
 // --- NPC Console Result Handlers ---

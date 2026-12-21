@@ -17,6 +17,13 @@ function onLoad(): void {
         granted_at TEXT DEFAULT (datetime('now')),
         PRIMARY KEY (username, permission),
         FOREIGN KEY (username) REFERENCES admin_users(username) ON DELETE CASCADE
+    )`)).then(() => db.exec(`CREATE TABLE IF NOT EXISTS admin_file_types (
+        username TEXT NOT NULL,
+        extension TEXT NOT NULL,
+        mode TEXT NOT NULL,
+        granted_by TEXT NOT NULL,
+        granted_at TEXT DEFAULT (datetime('now')),
+        PRIMARY KEY (username, extension)
     )`)).then(() => {
         console.log("[AdminCore] Admin tables ready.");
         // Tables from before levels existed have no level column. Add it once:
@@ -28,6 +35,9 @@ function onLoad(): void {
             .then(() => db.exec(`UPDATE admin_users SET level = 5 WHERE username IN
                 (SELECT username FROM admin_permissions WHERE permission IN ('game:npc', 'files:rw:/'))`))
             .then(() => console.log("[AdminCore] Added admin levels to an existing table."));
+    }).then(() => db.query("SELECT DISTINCT username FROM admin_file_types")).then((rows: DbRow[]) => {
+        // The engine forgets file-type access on restart; this table remembers it.
+        for (const row of rows) adminApplyFileTypes(String(row.username));
     });
 
     // Game scripts that loaded before this one answer by registering again.
@@ -118,16 +128,7 @@ function adminSetLevel(issuer: string, issuerLevel: number, args: string, say: (
     if (issuerLevel < 5) return say("/level needs level 5.");
     const match = /^(\S{1,64})\s+([0-5])$/.exec(args.trim());
     if (!match) return say("Usage: /level <username> <0-5>");
-    const target = match[1], level = Number(match[2]);
-    if (isConfiguredAdmin(target)) return say(target + " is level 5 from the server configuration and cannot be changed here.");
-    if (target.toLowerCase() === issuer.toLowerCase()) return say("You cannot change your own level.");
-    const removed = db.run("DELETE FROM admin_users WHERE username = ? COLLATE NOCASE", target);
-    if (level === 0) {
-        removed.then(() => say(target + " is no longer a game admin."));
-        return;
-    }
-    removed.then(() => db.run("INSERT INTO admin_users (username, created_by, level) VALUES (?, ?, ?)", target, issuer, level))
-        .then(() => say(target + " is now a level " + level + " admin. It applies from their next login."));
+    adminChangeLevel(issuer, match[1], Number(match[2])).then(say);
 }
 
 function adminRunCommand(issuer: string, text: string, fromConsole: boolean): void {
@@ -167,6 +168,154 @@ function onPlayerChatsCommand(username: unknown, value: unknown): void {
     if (typeof raw === "string") adminRunCommand(username, raw, false);
 }
 
+// --- People, levels and file access ---
+// Someone is an admin when they are in admin_users (level 1-5) or listed in
+// the server's devAdmins configuration. Level 0 means not there at all:
+// removing a person also takes away every file rule they had.
+//
+// File rules decide what a person can open through the VS Code extension.
+// Folder rules live in the engine's own permission store. File-type rules
+// live in admin_file_types, because the engine only holds those until the
+// next restart; this script is the only thing that should call
+// dev.admins.setRuntime, since each call replaces that person's whole set.
+
+const adminUsername = /^[^\s"'<>&]{1,64}$/;
+const adminExtension = /^\.[a-z0-9]{1,12}$/;
+
+function adminValidPath(path: unknown): path is string {
+    if (typeof path !== "string" || !path.startsWith("/") || path.includes("\\") || path.length > 300) return false;
+    if (path === "/") return true;
+    return path.substring(1).split("/").every((part: string, i: number, parts: string[]) =>
+        (part.length > 0 || i === parts.length - 1) && part !== "." && part !== ".." && !part.startsWith("."));
+}
+
+function adminApplyFileTypes(username: string): Promise<void> {
+    return db.query("SELECT extension, mode FROM admin_file_types WHERE username = ? COLLATE NOCASE", username)
+        .then((rows: DbRow[]) => {
+            if (rows.length === 0) return dev.admins.clearRuntime(username);
+            dev.admins.setRuntime(username, { access: "files", rules: rows.map((row: DbRow) =>
+                ({ extension: String(row.extension), mode: row.mode === "rw" ? "rw" as const : "read" as const })) });
+        });
+}
+
+function adminRemovePerson(username: string): Promise<void> {
+    dev.permissions.revokeUser(username);
+    dev.admins.clearRuntime(username);
+    return db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE", username)
+        .then(() => db.run("DELETE FROM admin_users WHERE username = ? COLLATE NOCASE", username))
+        .then(() => undefined);
+}
+
+// Shared by /level and the Permissions tab. Resolves to the line to show.
+function adminChangeLevel(issuer: string, target: string, level: number): Promise<string> {
+    if (!adminUsername.test(target)) return Promise.resolve("That is not a valid username.");
+    if (!Number.isInteger(level) || level < 0 || level > 5) return Promise.resolve("A level is a number from 0 to 5.");
+    if (isConfiguredAdmin(target)) return Promise.resolve(target + " is level 5 from the server configuration and cannot be changed here.");
+    if (target.toLowerCase() === issuer.toLowerCase()) return Promise.resolve("You cannot change your own level.");
+    if (level === 0) return adminRemovePerson(target).then(() => target + " was removed and has no access.");
+    return db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", target).then((rows: DbRow[]) => {
+        const write = rows.length > 0
+            ? db.run("UPDATE admin_users SET level = ? WHERE username = ? COLLATE NOCASE", level, target)
+            : db.run("INSERT INTO admin_users (username, created_by, level) VALUES (?, ?, ?)", target, issuer, level);
+        return write.then(() => target + " is now a level " + level + " admin. It applies from their next login.");
+    });
+}
+
+function adminPeople(): Promise<object[]> {
+    return db.query("SELECT username, level FROM admin_users ORDER BY username COLLATE NOCASE").then((users: DbRow[]) =>
+        db.query("SELECT username, extension, mode FROM admin_file_types ORDER BY extension").then((types: DbRow[]) => {
+            const people: object[] = dev.admins.listConfigured().map((name: string) =>
+                ({ username: name, level: 5, fixed: true, folders: [], types: [] }));
+            for (const user of users) {
+                const name = String(user.username);
+                if (isConfiguredAdmin(name)) continue;
+                const level = Number(user.level);
+                people.push({
+                    username: name, level: Number.isInteger(level) && level >= 1 && level <= 5 ? level : 1, fixed: false,
+                    folders: dev.permissions.listUser(name).map((entry: DevPermEntry) => ({ path: entry.path, mode: entry.mode })),
+                    types: types.filter((row: DbRow) => String(row.username).toLowerCase() === name.toLowerCase())
+                        .map((row: DbRow) => ({ extension: String(row.extension), mode: String(row.mode) })),
+                });
+            }
+            return people;
+        }));
+}
+
+// Every action in the Permissions tab arrives here from the equipped script.
+// Only a level 5 admin gets anything other than a refusal.
+/** @trigger */
+function onAdminPermsAction(issuer: unknown, action: unknown, a: unknown, b: unknown, c: unknown): void {
+    if (typeof issuer !== "string" || typeof action !== "string") return;
+    const client = (fn: string, ...args: unknown[]): void => {
+        const target = getServerPlayer(issuer);
+        if (target) target.triggerClient("_vpkg/admin-console/adminPlayer", fn, ...args);
+    };
+    const refresh = (): Promise<void> => adminPeople().then((people: object[]) => client("adminPermsState", JSON.stringify(people)));
+    const done = (line: string): Promise<void> => { client("adminPermsStatus", line); return refresh(); };
+    // A person must exist (level 1 or more) before they can hold file rules.
+    const withPerson = (name: unknown, then: (name: string) => Promise<string> | string): Promise<void> => {
+        if (typeof name !== "string" || !adminUsername.test(name)) return done("That is not a valid username.");
+        if (isConfiguredAdmin(name)) return done(name + " already has full access from the server configuration.");
+        return db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", name)
+            .then((rows: DbRow[]) => rows.length > 0 ? then(String(rows[0].username)) : name + " is not an admin. Add them first.")
+            .then(done);
+    };
+    const modeOf = (value: unknown): "read" | "rw" | null => value === "read" || value === "rw" ? value : null;
+    const words = (mode: string): string => mode === "rw" ? "read and write" : "read";
+
+    adminLevel(issuer).then((level: number): unknown => {
+        if (level < 5) return client("adminPermsDenied");
+        if (action === "list") return refresh();
+        if (action === "browse") {
+            const path = adminValidPath(a) ? a : "/";
+            const folders = fs.listDir(path).filter((entry: FileEntry) => entry.isDirectory)
+                .map((entry: FileEntry) => entry.name).sort();
+            return client("adminPermsBrowseResult", path, JSON.stringify(folders));
+        }
+        if (action === "add") {
+            if (typeof a !== "string" || !adminUsername.test(a)) return done("That is not a valid username.");
+            return db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", a).then((rows: DbRow[]) =>
+                rows.length > 0 || isConfiguredAdmin(a) ? a + " is already an admin."
+                    : adminChangeLevel(issuer, a, 1).then(() => "Added " + a + " at level 1 with no file access.")).then(done);
+        }
+        if (action === "level") return adminChangeLevel(issuer, String(a), Number(b)).then(done);
+        if (action === "remove") return adminChangeLevel(issuer, String(a), 0).then(done);
+        const mode = modeOf(c);
+        if (action === "addFolder") {
+            if (!adminValidPath(b) || !mode) return done("That folder cannot be granted.");
+            const path = b.endsWith("/") ? b : b + "/";
+            return withPerson(a, (name: string) => {
+                // One rule per folder: granting read and write replaces a read rule, and the reverse.
+                for (const entry of dev.permissions.listUser(name)) if (entry.path === path) dev.permissions.removeEntry(name, entry);
+                dev.permissions.addEntry(name, { path: path, mode: mode });
+                return name + " can now " + words(mode) + " " + path;
+            });
+        }
+        if (action === "removeFolder") {
+            if (!adminValidPath(b) || !mode) return done("That rule was not found.");
+            return withPerson(a, (name: string) => {
+                dev.permissions.removeEntry(name, { path: b, mode: mode });
+                return name + " lost access to " + b;
+            });
+        }
+        if (action === "addType") {
+            const extension = typeof b === "string" ? b.trim().toLowerCase() : "";
+            if (!adminExtension.test(extension) || !mode) return done("A file type looks like .vani");
+            return withPerson(a, (name: string) =>
+                db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE AND extension = ?", name, extension)
+                    .then(() => db.run("INSERT INTO admin_file_types (username, extension, mode, granted_by) VALUES (?, ?, ?, ?)", name, extension, mode, issuer))
+                    .then(() => adminApplyFileTypes(name))
+                    .then(() => name + " can now " + words(mode) + " " + extension + " files."));
+        }
+        if (action === "removeType") {
+            return withPerson(a, (name: string) =>
+                db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE AND extension = ?", name, String(b))
+                    .then(() => adminApplyFileTypes(name))
+                    .then(() => name + " lost access to " + String(b) + " files."));
+        }
+    }).catch((error: Error) => client("adminPermsStatus", "That did not work: " + error.message));
+}
+
 /** @trigger */
 function onAdminCommandReply(issuer: unknown, text: unknown): void {
     if (typeof issuer === "string" && typeof text === "string") adminConsoleReply(issuer, text.substring(0, 300));
@@ -190,10 +339,10 @@ function onPlayerLogin(pl: ServerPlayer): Promise<void> {
                     pl.addScript("_vpkg/admin-console/adminPlayer");
                 });
         }
-        // Only equip the admin script for game admins and developers —
-        // otherwise it runs (and ships) to every player for nothing.
+        // Only admins (level 1 and up) get the console — otherwise it runs
+        // (and ships) to every player for nothing.
         return adminLevel(pl.username).then((level: number) => {
-            if (level > 0 || dev.admins.has(pl.username)) pl.addScript("_vpkg/admin-console/adminPlayer");
+            if (level > 0) pl.addScript("_vpkg/admin-console/adminPlayer");
         });
     });
 }

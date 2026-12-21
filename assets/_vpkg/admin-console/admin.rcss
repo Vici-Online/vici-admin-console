@@ -4,13 +4,13 @@
    gradients and box-shadow do not render):
      ink     #1A2130  window and content background
      bar     #222B3B  title bar, toolbars, input rows
-     raised  #2C3749  buttons
+     raised  #2C3749  buttons, selected rows
      line    #3A475C  borders and dividers
      text    #D8DEE9  primary text
      muted   #8793A8  secondary text, inactive tabs
-     ice     #7FC8F0  the one accent: top edge, active tab, folders, senders
-     ice-dim #2F6F94  button hover
-     danger  #E5737A / #8C2F3A  close and revoke
+     ice     #7FC8F0  the one accent: top edge, active tab, names
+     ice-dim #2F6F94  button hover, chosen options
+     danger  #E5737A / #8C2F3A  close and remove
 
    Font preload — url() refs are detected by the manifest generator
    for automatic prefetch + LoadFontFace before document load.
@@ -58,8 +58,11 @@
 /* Buttons share one resting look; they differ only in size and hover. */
 .admin-close-btn,
 .admin-chat-send-btn,
-.admin-files-nav-btn,
-.admin-files-action-btn {
+.admin-btn,
+.admin-btn-off,
+.admin-btn-go,
+.admin-chip,
+.admin-chip-on {
     font-family: "Source Code Pro";
     font-size: 12dp;
     color: #D8DEE9;
@@ -71,17 +74,38 @@
 }
 
 .admin-chat-send-btn:hover,
-.admin-files-nav-btn:hover,
-.admin-files-action-btn:hover {
+.admin-btn:hover,
+.admin-btn-go:hover,
+.admin-chip:hover {
     background-color: #2F6F94;
     border-color: #7FC8F0;
     color: #FFFFFF;
 }
 
 .admin-chat-send-btn:active,
-.admin-files-nav-btn:active,
-.admin-files-action-btn:active {
+.admin-btn:active,
+.admin-btn-go:active {
     background-color: #24566F;
+}
+
+/* A button that does nothing right now (level already at its limit). */
+.admin-btn-off {
+    color: #5A6880;
+    cursor: default;
+}
+
+/* The buttons that finish a grant, and the option currently chosen. */
+.admin-btn-go,
+.admin-chip-on {
+    background-color: #2F6F94;
+    border-color: #7FC8F0;
+    color: #FFFFFF;
+}
+
+.admin-chip,
+.admin-chip-on {
+    padding: 2dp 8dp;
+    margin: 0 6dp 6dp 0;
 }
 
 .admin-close-btn {
@@ -89,7 +113,8 @@
     padding: 2dp 8dp;
 }
 
-.admin-close-btn:hover {
+.admin-close-btn:hover,
+.admin-btn-danger:hover {
     background-color: #8C2F3A;
     border-color: #E5737A;
     color: #FFFFFF;
@@ -97,6 +122,18 @@
 
 .admin-close-btn:active {
     background-color: #6E242D;
+}
+
+/* Remove buttons: quiet until hovered. */
+.admin-btn-danger {
+    font-family: "Source Code Pro";
+    font-size: 12dp;
+    color: #E5737A;
+    background-color: transparent;
+    border: 1dp #3A475C;
+    border-radius: 2dp;
+    padding: 1dp 7dp;
+    cursor: pointer;
 }
 
 /* Tab bar */
@@ -149,21 +186,6 @@
     border-color: #7FC8F0;
 }
 
-/* Bars that sit above or below a scrolling list */
-.admin-files-toolbar,
-.admin-perms-toolbar {
-    background-color: #222B3B;
-    border-bottom: 1dp #3A475C;
-    padding: 5dp 8dp;
-}
-
-.admin-chat-input-row,
-.admin-perms-add-row {
-    background-color: #222B3B;
-    border-top: 1dp #3A475C;
-    padding: 6dp 8dp;
-}
-
 /* Chat */
 .admin-chat-messages {
     overflow: auto;
@@ -184,101 +206,111 @@
     color: #D8DEE9;
 }
 
-/* File browser */
-.admin-files-path {
-    font-size: 13dp;
-    color: #D8DEE9;
-    padding: 0 2dp;
+.admin-chat-input-row {
+    background-color: #222B3B;
+    border-top: 1dp #3A475C;
+    padding: 6dp 8dp;
 }
 
-.admin-files-list {
+/* Permissions: what anyone below level 5 sees */
+.admin-perms-denied {
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+}
+
+.admin-perms-denied div {
+    display: block;
+    padding: 3dp 0;
+}
+
+/* Permissions: people on the left, the selected person on the right */
+.admin-perms-people {
+    width: 180dp;
+    border-right: 1dp #3A475C;
+}
+
+.admin-perms-scroll {
+    display: block;
     overflow: auto;
     padding: 4dp 6dp;
 }
 
-.admin-files-row {
+.admin-perms-heading {
+    display: block;
+    font-size: 12dp;
+    color: #8793A8;
+    padding: 8dp 8dp 2dp 8dp;
+}
+
+.admin-perms-person,
+.admin-perms-person-on,
+.admin-perms-row {
     display: flex;
     flex-direction: row;
     align-items: center;
     padding: 4dp 8dp;
     border-radius: 2dp;
+}
+
+.admin-perms-person,
+.admin-perms-person-on,
+.admin-perms-folder {
     cursor: pointer;
 }
 
-.admin-files-row:hover {
+.admin-perms-person:hover,
+.admin-perms-folder:hover,
+.admin-perms-person-on {
     background-color: #2C3749;
 }
 
-.admin-files-icon {
-    width: 16dp;
-    height: 16dp;
-    margin-right: 8dp;
-}
-
-.admin-files-name,
-.admin-files-name-dir {
-    font-size: 13dp;
+.admin-perms-name {
+    color: #7FC8F0;
     flex: 1;
 }
 
-.admin-files-name {
-    color: #D8DEE9;
-}
-
-.admin-files-name-dir {
+.admin-perms-title {
     color: #7FC8F0;
+    font-size: 15dp;
+    flex: 1;
 }
 
-.admin-files-size {
-    font-size: 12dp;
-    color: #8793A8;
-    margin-left: 8dp;
+.admin-perms-grow {
+    flex: 1;
 }
 
-.admin-files-status {
+.admin-perms-level {
+    color: #FFFFFF;
+    padding: 0 8dp;
+}
+
+.admin-perms-gap {
+    margin-right: 6dp;
+}
+
+.admin-perms-addrow {
+    border-top: 1dp #3A475C;
+    padding: 6dp;
+}
+
+.admin-perms-pathbar {
+    background-color: #222B3B;
+}
+
+.admin-perms-wrap {
+    flex-wrap: wrap;
+}
+
+/* The line at the bottom that reports the last action. */
+.admin-status {
+    display: block;
     font-size: 12dp;
     color: #8793A8;
     background-color: #222B3B;
     border-top: 1dp #3A475C;
     padding: 3dp 8dp;
-}
-
-/* Permissions */
-.admin-perms-user {
-    display: block;
-    font-size: 13dp;
-    color: #7FC8F0;
-    padding: 8dp 8dp 2dp 8dp;
-}
-
-.admin-perms-entry {
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    padding: 3dp 8dp 3dp 20dp;
-}
-
-.admin-perms-perm {
-    font-size: 12dp;
-    color: #D8DEE9;
-    flex: 1;
-}
-
-.admin-perms-revoke-btn {
-    font-family: "Source Code Pro";
-    font-size: 12dp;
-    color: #E5737A;
-    background-color: transparent;
-    border: 1dp #3A475C;
-    border-radius: 2dp;
-    padding: 1dp 7dp;
-    cursor: pointer;
-}
-
-.admin-perms-revoke-btn:hover {
-    background-color: #8C2F3A;
-    border-color: #E5737A;
-    color: #FFFFFF;
+    min-height: 16dp;
 }
 
 /* Resize grip */
@@ -295,8 +327,9 @@
     color: #7FC8F0;
 }
 
-/* Empty states ("Empty directory", "No permissions"). Last on purpose: it
-   has to win over the name and permission colours above. */
+/* Secondary text ("No file access.", hints). Last on purpose: it has to win
+   over the colours above. */
 .admin-empty {
     color: #8793A8;
+    font-size: 12dp;
 }

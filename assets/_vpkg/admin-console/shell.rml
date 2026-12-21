@@ -30,16 +30,24 @@
 
                 <!-- Permissions tab -->
                 <div id="content-permissions" class="flex flex-col flex-1" style="display: none;">
-                    <div class="admin-perms-toolbar flex flex-row items-center gap-1">
-                        <span class="admin-files-path flex-1">Permission Management</span>
-                        <button id="permsRefreshBtn" class="admin-files-action-btn">Refresh</button>
+                    <!-- Below level 5 -->
+                    <div id="permsDenied" class="admin-perms-denied flex flex-col flex-1">
+                        <div>You don't have permission to view this.</div>
+                        <div class="admin-empty">Permissions are managed by level 5 admins.</div>
                     </div>
-                    <div id="permsList" class="admin-files-list flex-1"></div>
-                    <div class="admin-perms-add-row flex flex-row gap-1">
-                        <input id="permsUserInput" type="text" class="admin-chat-input flex-1" placeholder="username" />
-                        <input id="permsPermInput" type="text" class="admin-chat-input flex-1" placeholder="files:rw:/" />
-                        <button id="permsGrantBtn" class="admin-files-action-btn">Grant</button>
+                    <!-- Level 5: people on the left, the selected person on the right -->
+                    <div id="permsMain" class="flex flex-row flex-1" style="display: none;">
+                        <div class="admin-perms-people flex flex-col">
+                            <div class="admin-perms-heading">People</div>
+                            <div id="permsPeople" class="admin-perms-scroll flex-1"></div>
+                            <div class="admin-perms-addrow flex flex-row gap-1">
+                                <input id="permsUserInput" type="text" class="admin-chat-input flex-1" placeholder="username" />
+                                <button id="permsAddBtn" class="admin-btn">Add</button>
+                            </div>
+                        </div>
+                        <div id="permsDetail" class="admin-perms-scroll flex-1"></div>
                     </div>
+                    <div id="permsStatus" class="admin-status"></div>
                 </div>
             </div>
 

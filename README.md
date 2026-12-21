@@ -15,18 +15,31 @@ do not add it to `serverOptions.json`. The install loads it on the running
 server, so no restart is needed; admins already online get the console at their
 next login.
 
-## Admin levels
+## Admins, levels and file access
 
-Every game admin has a level from 1 to 5; 5 is superadmin. Levels live in the
-`level` column of `admin_users`.
+An admin is anyone in the `admin_users` table (level 1 to 5) or listed in the
+server's `devAdmins` configuration (always level 5). Level 0 means not an admin
+at all: not in the table, no console, no access.
 
-- Developers listed in the server's `devAdmins` configuration are always level 5.
-- Developers added at runtime (`dev.admins.add`) get the console and their file
-  access, but no level: only the table gives one. Without a level they cannot
-  use console chat or game commands, and the console tells them so.
-- A level 5 admin sets levels with `/level <username> <0-5>` (0 removes).
+- **The console** opens for level 1 and up.
+- **Commands** each need a minimum level (see below).
+- **The Permissions tab** is for level 5 only; everyone else sees a refusal.
+  It lists people, sets levels, and grants file access.
+- **File access** is per person and starts at nothing. It controls what that
+  person can open through the VS Code extension; the console has no file
+  browser. A rule is either a folder (picked by browsing) or a file type such
+  as `.vani` (everywhere on the server), each as read only or read + write.
+- **Removing a person** deletes their level and every file rule.
+- Developers added at runtime with `dev.admins.add` get no level from that.
 - On a server with no admins and no configured `devAdmins`, the first player to
   log in becomes level 5.
+
+Folder rules are stored by the engine. File-type rules are stored in this
+package's `admin_file_types` table and re-applied when the server starts,
+because the engine only keeps them until a restart. Nothing else should call
+`dev.admins.setRuntime`: each call replaces that person's whole set.
+
+`/level <username> <0-5>` does the same as the level buttons (0 removes).
 
 ## Commands
 
@@ -66,8 +79,8 @@ installed.
 - The host game ships `ViciDefaults/rml/utilities.rcss` and
   `ViciDefaults/fonts/{VT323,SourceCodePro}-Regular.ttf` (every game made from
   ViciDefaultAssets does).
-- Tables `admin_users` and `admin_permissions` in the server db are owned by
-  this package. Existing rows from a pre-package admin console are reused as-is.
+- Tables `admin_users`, `admin_permissions` and `admin_file_types` in the server
+  db are owned by this package. Existing rows from a pre-package admin console are reused as-is.
 
 ## Migrating from the in-tree admin console
 
