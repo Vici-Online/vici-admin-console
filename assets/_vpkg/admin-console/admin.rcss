@@ -17,6 +17,12 @@
    url(/ViciDefaults/fonts/VT323-Regular.ttf) url(/ViciDefaults/fonts/SourceCodePro-Regular.ttf)
 */
 
+/* Document layer: above every game document, so a click elsewhere can never
+   raise another document over the console. */
+body {
+    z-index: 9000;
+}
+
 /* Window. Square corners on purpose: overflow:hidden does not clip children
    to a radius here, so a rounded window would show the bars poking out. */
 #adminWindow {
