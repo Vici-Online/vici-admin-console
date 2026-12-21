@@ -214,19 +214,8 @@
     height: 0;
 }
 
-/* Chat. The message list is pinned to the pane's edges instead of sized by
-   flex: a flex item here grows with its content, so it never had anything to
-   scroll and long output just ran off the bottom of the window. */
-#content-chat {
-    position: relative;
-}
-
+/* Chat */
 .admin-chat-messages {
-    position: absolute;
-    left: 0;
-    right: 0;
-    top: 0;
-    bottom: 38dp;
     display: block;
     overflow-y: auto;
     padding: 8dp 12dp;
@@ -247,15 +236,9 @@
 }
 
 .admin-chat-input-row {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 38dp;
-    box-sizing: border-box;
     background-color: #222B3B;
     border-top: 1dp #3A475C;
-    padding: 5dp 8dp;
+    padding: 6dp 8dp;
 }
 
 /* Permissions: what anyone below level 5 sees */
