@@ -23,35 +23,74 @@ test('plain speech becomes text, capped at 120 characters', () => {
 
 test(':delete, :vani and :image are recognised', () => {
     assert.deepEqual(parse(':delete'), { kind: 'delete' });
-    assert.deepEqual(parse(':vani ViciDefaults/skeletons/fists.vani idle'),
-        { kind: 'vani', path: 'ViciDefaults/skeletons/fists.vani', animation: 'idle' });
-    assert.deepEqual(parse(':vani fists.vani'), { kind: 'vani', path: 'fists.vani', animation: '' });
+    assert.deepEqual(parse(':vani ViciDefaults/skeletons/fists.vani idle west'),
+        { kind: 'vani', path: 'ViciDefaults/skeletons/fists.vani', words: ['idle', 'west'] });
+    assert.deepEqual(parse(':vani fists.vani'), { kind: 'vani', path: 'fists.vani', words: [] });
     assert.deepEqual(parse(':image ViciDefaults/images/a.png'), { kind: 'image', path: 'ViciDefaults/images/a.png' });
     for (const ext of ['jpg', 'jpeg', 'gif']) assert.equal(parse(':image a.' + ext).kind, 'image');
 });
 
 test('a malformed :vani or :image is an error', () => {
-    for (const said of [':vani', ':vani a.png', ':image a.vani', ':image ../x.png', ':image /x.png', ':image'])
+    for (const said of [':vani', ':vani a.png', ':vani a.vani b c d', ':image a.vani', ':image ../x.png', ':image /x.png', ':image'])
         assert.equal(typeof parse(said).error, 'string', said);
 });
 
-const state = { placer: 'ann', placedAt: 1000, locked: false };
+const state = { placer: 'ann', placedAt: 1000, textSet: false };
 const decide = (s, who, level, said, now) => plain(rules.decideStaffBlockGrab(s, who, level, said, now));
 
-test('only the placer sets a block, within ten seconds, once', () => {
+test('text is set once, by the placer, within thirty seconds', () => {
     assert.deepEqual(decide(state, 'ann', 3, 'hi', 5000), { do: 'set', content: { kind: 'text', text: 'hi' } });
-    assert.deepEqual(decide(state, 'ANN', 3, 'hi', 5000).do, 'set');
+    assert.equal(decide(state, 'ANN', 3, 'hi', 30999).do, 'set');
     assert.deepEqual(decide(state, 'ann', 3, '', 5000), { do: 'nothing' });
     assert.deepEqual(decide(state, 'bob', 5, 'hi', 5000), { do: 'nothing' });
-    assert.deepEqual(decide(state, 'ann', 3, 'hi', 11001), { do: 'nothing' });
-    assert.deepEqual(decide({ ...state, locked: true }, 'ann', 3, 'hi', 5000), { do: 'nothing' });
+    assert.match(decide(state, 'ann', 3, 'hi', 31001).message, /30 seconds/);
+    assert.match(decide({ ...state, textSet: true }, 'ann', 3, 'hi', 5000).message, /already/);
+});
+
+test('an image or animation can be set and replaced by the placer at any time', () => {
+    const late = 9999999;
+    assert.equal(decide(state, 'ann', 3, ':image a.png', late).do, 'set');
+    assert.equal(decide({ ...state, textSet: true }, 'ann', 3, ':vani a.vani', late).do, 'set');
+    assert.deepEqual(decide(state, 'bob', 5, ':image a.png', 5000), { do: 'nothing' });
     assert.equal(decide(state, 'ann', 3, ':vani', 5000).do, 'refuse');
 });
 
 test(':delete works for any admin of level 3, at any time', () => {
     assert.deepEqual(decide(state, 'bob', 3, ':delete', 99999), { do: 'delete' });
-    assert.deepEqual(decide({ ...state, locked: true }, 'bob', 4, ':delete', 99999), { do: 'delete' });
+    assert.deepEqual(decide({ ...state, textSet: true }, 'bob', 4, ':delete', 99999), { do: 'delete' });
     assert.equal(decide(state, 'bob', 2, ':delete', 5000).do, 'refuse');
+});
+
+test('a skeleton file is read for its animation and direction names', () => {
+    const rig = { animations_arr: [{ name: 'walk' }, { name: 'idle' }], bones_per_direction_map: { west: [], east: [], s: [] } };
+    const b64 = Buffer.from(JSON.stringify(rig) + ' \u00e9', 'utf8').toString('base64');
+    assert.equal(rules.decodeBase64Text(b64), JSON.stringify(rig) + ' \u00e9');
+    assert.deepEqual(plain(rules.readVaniNames(JSON.stringify(rig))), { animations: ['walk', 'idle'], directions: ['west', 'east', 's'] });
+    assert.equal(rules.readVaniNames('not json'), null);
+});
+
+test('animation and direction are exact names from the file, in either order, with defaults', () => {
+    const names = { animations: ['walk', 'idle'], directions: ['west', 'east', 's'] };
+    const pick = words => plain(rules.chooseVaniPlayback(names, words));
+    assert.deepEqual(pick([]), { animation: 'idle', direction: 's' });
+    assert.deepEqual(pick(['walk']), { animation: 'walk', direction: 's' });
+    assert.deepEqual(pick(['west']), { animation: 'idle', direction: 'west' });
+    assert.deepEqual(pick(['east', 'walk']), { animation: 'walk', direction: 'east' });
+    assert.deepEqual(plain(rules.chooseVaniPlayback({ animations: ['spin'], directions: ['up', 'down'] }, [])), { animation: 'spin', direction: 'down' });
+    assert.deepEqual(plain(rules.chooseVaniPlayback({ animations: [], directions: ['a'] }, [])), { animation: '', direction: 'a' });
+    const bad = pick(['w']).error;
+    assert.ok(bad.includes('walk') && bad.includes('idle') && bad.includes('west') && bad.includes('east'), bad);
+    assert.equal(typeof pick(['walk', 'idle']).error, 'string');
+    assert.equal(typeof pick(['west', 'east']).error, 'string');
+});
+
+test('a block is placed ahead of any facing, including diagonals', () => {
+    const ahead = d => plain(rules.staffBlockAhead(d));
+    assert.deepEqual(ahead('e'), [28, 0]);
+    assert.deepEqual(ahead('n'), [0, -28]);
+    assert.deepEqual(ahead('sw'), [-20, 20]);
+    assert.deepEqual(ahead('ne'), [20, -20]);
+    assert.deepEqual(ahead('sideways'), [0, 28]);
 });
 
 test('a file is found by full path or by name', () => {
@@ -88,13 +127,16 @@ function world(levels) {
         console: { log() {}, warn() {} }, db, notifyServer() {},
         dev: { admins: { listConfigured: () => [] }, permissions: { listUser: () => [], listAll: () => [] } },
         fs: { listDir: dir => dir === '/' ? [{ name: 'art', isDirectory: true }]
-            : dir === '/art' ? [{ name: 'pic.png', isDirectory: false }, { name: 'rig.vani', isDirectory: false }] : [] },
+            : dir === '/art' ? [{ name: 'pic.png', isDirectory: false }, { name: 'rig.vani', isDirectory: false }] : [],
+            readFile: file => file === 'art/rig.vani' ? Buffer.from(JSON.stringify({ animations_arr: [{ name: 'spin' }, { name: 'idle' }],
+                bones_per_direction_map: { west: [], s: [] } })).toString('base64') : '' },
         Date: { now: () => now },
         getServerPlayer: name => player(name),
         spawnNpc: opts => {
             const id = nextId++, played = [];
-            npcs.set(id, { ...opts, clientR: {}, played, skeletonPath: opts.skeleton,
-                skeleton: { play: o => played.push(o.animation) },
+            const attached = [];
+            npcs.set(id, { ...opts, clientR: {}, played, attached, skeletonPath: opts.skeleton,
+                skeleton: { direction: '', play: o => played.push(o.animation), addAttachment: (slot, file) => { attached.push(file); return {}; } },
                 setSkeleton(file) { if (loads) this.skeletonPath = file; return loads; } });
             return id;
         },
@@ -120,7 +162,7 @@ test('/staffblock places a block in front of a level 3 admin and refuses a level
     const block = w.npcs.get(1);
     assert.deepEqual([block.map, block.x, block.y, block.keepAlive], ['world#0,0', 128, 200, true]);
     assert.equal(block.script, '_vpkg/admin-console/staffblock');
-    assert.deepEqual(plain(block.serverOnly), { staffBlock: true, placer: 'ann', placedAt: 1000, locked: false });
+    assert.deepEqual(plain(block.serverOnly), { staffBlock: true, placer: 'ann', placedAt: 1000, textSet: false });
 });
 
 test('the placer sets text once; others and late grabs change nothing', async () => {
@@ -133,11 +175,13 @@ test('the placer sets text once; others and late grabs change nothing', async ()
     assert.equal(w.npcs.get(1).clientR.text, '<b>hi</b>');
     await w.grab(1, 'ann', 'again');
     assert.equal(w.npcs.get(1).clientR.text, '<b>hi</b>');
+    assert.match(w.replies.at(-1)[1], /already/);
 
     await w.say('ann', '/staffblock');
-    w.later(10001);
+    w.later(30001);
     await w.grab(2, 'ann', 'too late');
     assert.deepEqual(plain(w.npcs.get(2).clientR), {});
+    assert.match(w.replies.at(-1)[1], /30 seconds/);
 });
 
 test(':image and :vani find the file by name; a bad one is refused and can be retried', async () => {
@@ -152,16 +196,38 @@ test(':image and :vani find the file by name; a bad one is refused and can be re
     w.failLoads();
     await w.grab(2, 'ann', ':vani rig.vani spin');
     assert.equal(w.replies.at(-1)[1], 'That file could not be loaded.');
-    assert.equal(w.npcs.get(2).serverOnly.locked, false);
+    assert.equal(w.npcs.get(2).skeletonPath, '_vpkg/admin-console/staffblock.vani');
 });
 
-test(':vani swaps the skeleton and plays the named animation', async () => {
+test(':vani swaps the skeleton, keeps the touch area, and plays the chosen animation and direction', async () => {
     const w = world({ ann: 3 });
     await w.say('ann', '/staffblock');
-    await w.grab(1, 'ann', ':vani art/rig.vani spin');
-    assert.equal(w.npcs.get(1).skeletonPath, 'art/rig.vani');
-    assert.deepEqual(plain(w.npcs.get(1).played), ['spin']);
-    assert.equal(w.npcs.get(1).serverOnly.locked, true);
+    await w.grab(1, 'ann', ':vani art/rig.vani bogus');
+    assert.ok(w.replies.at(-1)[1].includes('spin') && w.replies.at(-1)[1].includes('west'));
+    assert.equal(w.npcs.get(1).skeletonPath, '_vpkg/admin-console/staffblock.vani');
+    await w.grab(1, 'ann', ':vani art/rig.vani west spin');
+    const block = w.npcs.get(1);
+    assert.equal(block.skeletonPath, 'art/rig.vani');
+    assert.deepEqual(plain(block.played), ['spin']);
+    assert.equal(block.skeleton.direction, 'west');
+    assert.deepEqual(plain(block.attached), ['_vpkg/admin-console/staffblock_touch.vani']);
+});
+
+test('text and a picture live together; the picture can be replaced long after, the text cannot', async () => {
+    const w = world({ ann: 3 });
+    await w.say('ann', '/staffblock');
+    await w.grab(1, 'ann', 'notice');
+    w.later(600000);
+    await w.grab(1, 'ann', ':image pic.png');
+    assert.deepEqual(plain(w.npcs.get(1).clientR), { text: 'notice', image: 'art/pic.png' });
+    await w.grab(1, 'ann', ':vani rig.vani');
+    assert.deepEqual(plain(w.npcs.get(1).clientR), { text: 'notice' });
+    assert.deepEqual(plain(w.npcs.get(1).played), ['idle']);
+    await w.grab(1, 'ann', ':image pic.png');
+    assert.equal(w.npcs.get(1).skeletonPath, '_vpkg/admin-console/staffblock.vani');
+    assert.equal(w.npcs.get(1).clientR.image, 'art/pic.png');
+    await w.grab(1, 'ann', 'changed');
+    assert.equal(w.npcs.get(1).clientR.text, 'notice');
 });
 
 test(':delete removes a block for level 3; a grab on a missing or foreign NPC is ignored', async () => {

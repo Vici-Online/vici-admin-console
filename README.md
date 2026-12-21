@@ -78,26 +78,31 @@ installed.
 
 ## Staff blocks
 
-A staff block is something an admin leaves in the world: a line of text, an
-animation or an image. Placing and deleting need level 3.
+A staff block is something an admin leaves in the world. It can carry a line
+of text and a picture: an image or a skeleton animation. Placing and deleting
+need level 3.
 
 1. Type `/staffblock`. A block appears in front of you.
-2. Within 10 seconds, say what it should show in game chat, then grab the
-   block. Only the admin who placed it can do this, and only once.
+2. Say what it should show in game chat, then grab the block. A grab acts on
+   what you said in the last 10 seconds, whether or not the chat bubble is
+   still showing. Only the admin who placed a block can set it.
 
-A grab acts on what you said in the last 10 seconds, whether or not the chat
-bubble is still showing.
+| You say | The block shows | When |
+| --- | --- | --- |
+| any text | that text, above the block | once, within 30 seconds of placing |
+| `:image notice.png` | that image (PNG, JPG or GIF), drawn at the block's size | any time; replaces the picture |
+| `:vani fists.vani` | that skeleton, animated | any time; replaces the picture |
 
-| You say | The block shows |
-| --- | --- |
-| any text | that text, above the block |
-| `:vani fists.vani idle` | that skeleton, playing the named animation (the name is optional) |
-| `:image notice.png` | that image (PNG, JPG or GIF), drawn at the block's size |
+`:vani` takes two optional words after the file, in either order: an animation
+and a direction, for example `:vani fists.vani idle w`. Each must be exactly a
+name the file defines; a file that calls its directions `west` and `east`
+takes those. Without them the block plays `idle` (or the file's first
+animation) facing `s` (or `south`, `down`, or the file's first direction). A
+word that fits neither is refused with the file's names listed.
 
 Give a file by its full path from the assets root, or by name alone and it is
 searched for. If several files share the name you are told the paths to choose
-from. A file that is missing or will not load is refused, and you can try
-again while the 10 seconds last.
+from. A file that is missing or will not load is refused.
 
 To delete a block, say `:delete` and grab it.
 

@@ -2,8 +2,8 @@
 // Loaded at server startup. Owns the admin tables, game admin levels, and the
 // slash-command registry; equips the admin script on login.
 
-const { STAFF_BLOCK_LEVEL, decideStaffBlockGrab, resolveStaffBlockFile } =
-    await import("server/_vpkg/admin-console/staffblockrules");
+const { STAFF_BLOCK_LEVEL, decideStaffBlockGrab, resolveStaffBlockFile, decodeBase64Text, readVaniNames,
+    chooseVaniPlayback, staffBlockAhead } = await import("server/_vpkg/admin-console/staffblockrules");
 
 function onLoad(): void {
     console.log("[AdminCore] Initializing admin console...");
@@ -181,27 +181,31 @@ function adminRunCommand(issuer: string, text: string, fromConsole: boolean): vo
 }
 
 // --- Staff blocks ---
-// A block an admin leaves in the world. Its placer has ten seconds to say
-// something and grab it, which sets what it shows; after that it is locked.
-// Any admin of STAFF_BLOCK_LEVEL deletes one by saying :delete and grabbing it.
+// A block an admin leaves in the world. It can carry a line of text and a
+// picture (an image or a skeleton animation). Its placer sets each by saying
+// something and grabbing the block: the text once, within thirty seconds of
+// placing; the picture at any time, as often as they like. Any admin of
+// STAFF_BLOCK_LEVEL deletes one by saying :delete and grabbing it.
 // The rules are in staffblockrules.ts; this is the part that touches the engine.
 // Blocks are kept in memory only, so a server restart clears them.
 
 const STAFF_BLOCK_SKELETON = "_vpkg/admin-console/staffblock.vani";
-const STAFF_BLOCK_AHEAD: Record<string, [number, number]> = { s: [0, 28], n: [0, -28], e: [28, 0], w: [-28, 0] };
+// Mounted on whatever skeleton :vani swaps in, so the block keeps its 32x32
+// touch area. The engine only warns that the host declares no such slot.
+const STAFF_BLOCK_TOUCH = "_vpkg/admin-console/staffblock_touch.vani";
 
 function adminPlaceStaffBlock(issuer: string, level: number, say: (text: string) => void): void {
     if (level < STAFF_BLOCK_LEVEL) return say("/staffblock needs level " + STAFF_BLOCK_LEVEL + ".");
     const who = getServerPlayer(issuer);
     if (!who || !who.map) return say("You need to be in the world to place a staff block.");
-    const ahead = STAFF_BLOCK_AHEAD[who.skeleton?.direction || "s"] || STAFF_BLOCK_AHEAD.s;
+    const ahead = staffBlockAhead(who.skeleton?.direction || "s");
     try {
         spawnNpc({
             map: who.map, x: Math.round(who.x + ahead[0]), y: Math.round(who.y + ahead[1]),
             skeleton: STAFF_BLOCK_SKELETON, script: "_vpkg/admin-console/staffblock", keepAlive: true,
-            serverOnly: { staffBlock: true, placer: issuer, placedAt: Date.now(), locked: false },
+            serverOnly: { staffBlock: true, placer: issuer, placedAt: Date.now(), textSet: false },
         });
-        say("Staff block placed. Say something and grab it within 10 seconds.");
+        say("Staff block placed. Say its text and grab it within 30 seconds. :image or :vani works at any time.");
     } catch (error) {
         say("The staff block could not be placed: " + error);
     }
@@ -238,7 +242,7 @@ function onStaffBlockGrab(npcId: unknown, username: unknown): void {
         if (!block || block.serverOnly.staffBlock !== true) return;
         const state = {
             placer: String(block.serverOnly.placer), placedAt: Number(block.serverOnly.placedAt),
-            locked: block.serverOnly.locked === true,
+            textSet: block.serverOnly.textSet === true,
         };
         const decision = decideStaffBlockGrab(state, username, level, said, Date.now());
         if (decision.do === "nothing") return;
@@ -250,17 +254,33 @@ function onStaffBlockGrab(npcId: unknown, username: unknown): void {
             return;
         }
         const content = decision.content;
-        if (content.kind === "text") block.clientR.text = content.text;
-        else if (content.kind === "image" || content.kind === "vani") {
+        const refuse = (message: string): void => adminConsoleReply(username, message);
+        if (content.kind === "text") {
+            block.clientR.text = content.text;
+            block.serverOnly.textSet = true;
+        } else if (content.kind === "image") {
             const file = resolveStaffBlockFile(content.path, (path: string) => fs.listDir(path));
-            if ("error" in file) return adminConsoleReply(username, file.error);
-            if (content.kind === "image") block.clientR.image = file.path;
-            else {
-                if (!block.setSkeleton(file.path)) return adminConsoleReply(username, "That file could not be loaded.");
-                if (content.animation) block.skeleton?.play({ animation: content.animation, repeat: true });
+            if ("error" in file) return refuse(file.error);
+            // Back to the plain block under the image, if an animation was showing.
+            if (block.serverOnly.showsVani === true) { block.setSkeleton(STAFF_BLOCK_SKELETON); block.serverOnly.showsVani = false; }
+            block.clientR.image = file.path;
+        } else if (content.kind === "vani") {
+            const file = resolveStaffBlockFile(content.path, (path: string) => fs.listDir(path));
+            if ("error" in file) return refuse(file.error);
+            const names = readVaniNames(decodeBase64Text(fs.readFile(file.path)));
+            if (!names) return refuse("That file could not be loaded.");
+            const playback = chooseVaniPlayback(names, content.words);
+            if ("error" in playback) return refuse(playback.error);
+            if (!block.setSkeleton(file.path)) return refuse("That file could not be loaded.");
+            block.serverOnly.showsVani = true;
+            delete block.clientR.image;
+            const skeleton = block.skeleton;
+            if (skeleton) {
+                skeleton.direction = playback.direction;
+                skeleton.addAttachment("staffblock", STAFF_BLOCK_TOUCH);
+                if (playback.animation) skeleton.play({ animation: playback.animation, repeat: true });
             }
         } else return;
-        block.serverOnly.locked = true;
         delete staffBlockSaid[key];
         console.log("[AdminCore] Staff block " + npcId + " set by " + username + ": " + content.kind);
     }).catch((error: unknown) => console.warn("[AdminCore] Staff block grab failed: " + error));

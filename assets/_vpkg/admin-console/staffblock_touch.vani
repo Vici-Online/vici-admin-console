@@ -1,0 +1,1125 @@
+{
+  "name": "staffblock_touch",
+  "extends_from": null,
+  "satisfies_attachment_slot": "staffblock",
+  "attachment_slots": [],
+  "bones_per_direction_map": {
+    "s": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "n": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "e": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "w": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "ne": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "nw": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "se": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "sw": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "south": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "north": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "east": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "west": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "northeast": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "northwest": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "southeast": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "southwest": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "up": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "down": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "left": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ],
+    "right": [
+      {
+        "name": "staffblock_touch",
+        "parent_id": -1,
+        "enabled": true,
+        "local_transform": {
+          "position": {
+            "x": 0,
+            "y": 0
+          },
+          "rotation": 0,
+          "scale": {
+            "x": 1,
+            "y": 1
+          }
+        },
+        "sprite_id": null,
+        "position_mode": "relative",
+        "pivot": {
+          "x": 0,
+          "y": 0
+        },
+        "z_layer": 0,
+        "rotation_direction": "shortest"
+      }
+    ]
+  },
+  "sprites_arr": [],
+  "animations_arr": [],
+  "colliders": [
+    {
+      "id": 9001,
+      "name": "staffblock_touch",
+      "shape_type": "rect",
+      "tags": [
+        "solid",
+        "body"
+      ]
+    }
+  ],
+  "sounds_arr": [],
+  "event_defs_arr": [],
+  "setup_frames": {
+    "s": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "n": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "e": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "w": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "ne": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "nw": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "se": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "sw": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "south": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "north": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "east": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "west": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "northeast": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "northwest": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "southeast": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "southwest": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "up": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "down": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "left": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    },
+    "right": {
+      "bone_overrides_arr": [],
+      "colliders_arr": [
+        {
+          "def_id": 9001,
+          "bone_name": "staffblock_touch",
+          "shape": {
+            "type": "rect",
+            "size": {
+              "x": 32,
+              "y": 32
+            }
+          },
+          "local_transform": {
+            "position": {
+              "x": 0,
+              "y": 0
+            },
+            "rotation": 0,
+            "scale": {
+              "x": 1,
+              "y": 1
+            }
+          },
+          "enabled": true,
+          "rotation_direction": "shortest"
+        }
+      ]
+    }
+  }
+}

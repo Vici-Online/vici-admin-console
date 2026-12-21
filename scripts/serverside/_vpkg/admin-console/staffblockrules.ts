@@ -2,16 +2,17 @@
 // block. Pure functions, no engine calls, so they are tested on their own.
 
 export const STAFF_BLOCK_LEVEL = 3;
-export const STAFF_BLOCK_WINDOW_MS = 10000;
+// How long after placing a block its text can be set. Its image or animation has no limit.
+export const STAFF_BLOCK_WINDOW_MS = 30000;
 export const STAFF_BLOCK_TEXT_MAX = 120;
 
 export type StaffBlockContent =
     | { kind: "text"; text: string }
-    | { kind: "vani"; path: string; animation: string }
+    | { kind: "vani"; path: string; words: string[] }
     | { kind: "image"; path: string }
     | { kind: "delete" };
 
-export interface StaffBlockState { placer: string; placedAt: number; locked: boolean }
+export interface StaffBlockState { placer: string; placedAt: number; textSet: boolean }
 
 export type StaffBlockDecision =
     | { do: "nothing" }
@@ -32,9 +33,9 @@ export function parseStaffBlockContent(said: string): StaffBlockContent | { erro
     const words = said.trim().split(/\s+/);
     if (words[0] === ":delete" && words.length === 1) return { kind: "delete" };
     if (words[0] === ":vani") {
-        if (words.length < 2 || words.length > 3 || !VANI.test(words[1]) || !safePath(words[1]))
-            return { error: "Use :vani <file.vani> [animation]." };
-        return { kind: "vani", path: words[1], animation: words[2] || "" };
+        if (words.length < 2 || words.length > 4 || !VANI.test(words[1]) || !safePath(words[1]))
+            return { error: "Use :vani <file.vani> [animation] [direction]." };
+        return { kind: "vani", path: words[1], words: words.slice(2) };
     }
     if (words[0] === ":image") {
         if (words.length !== 2 || !IMAGE.test(words[1]) || !safePath(words[1]))
@@ -54,9 +55,15 @@ export function decideStaffBlockGrab(
         return grabberLevel >= STAFF_BLOCK_LEVEL ? { do: "delete" }
             : { do: "refuse", message: "You need admin level " + STAFF_BLOCK_LEVEL + " to delete a staff block." };
     }
-    const placer = grabber.toLowerCase() === state.placer.toLowerCase();
-    if (!placer || state.locked || now - state.placedAt > STAFF_BLOCK_WINDOW_MS) return { do: "nothing" };
+    if (grabber.toLowerCase() !== state.placer.toLowerCase()) return { do: "nothing" };
     if ("error" in content) return { do: "refuse", message: content.error };
+    if (content.kind === "text") {
+        if (state.textSet) return { do: "refuse", message: "This block's text is already set. Its image or animation can still be changed." };
+        if (now - state.placedAt > STAFF_BLOCK_WINDOW_MS) {
+            return { do: "refuse", message: "Text can only be set within " + STAFF_BLOCK_WINDOW_MS / 1000
+                + " seconds of placing the block. Its image or animation can still be changed." };
+        }
+    }
     return { do: "set", content };
 }
 
@@ -87,4 +94,73 @@ export function resolveStaffBlockFile(
     if (found.length === 0) return missing;
     if (found.length > 1) return { error: "Several files have that name. Use one of: " + found.sort().join(", ") };
     return { path: found[0] };
+}
+
+/** Decode base64 holding UTF-8 text, which is how the engine's `fs.readFile` returns a file. */
+export function decodeBase64Text(base64: string): string {
+    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bits = 0, held = 0, encoded = "";
+    for (let i = 0; i < base64.length; i++) {
+        const value = alphabet.indexOf(base64.charAt(i));
+        if (value < 0) continue;
+        held = (held << 6) | value;
+        bits += 6;
+        if (bits >= 8) {
+            bits -= 8;
+            const byte = (held >> bits) & 255;
+            encoded += "%" + (byte < 16 ? "0" : "") + byte.toString(16);
+        }
+    }
+    try { return decodeURIComponent(encoded); } catch (error) { return ""; }
+}
+
+export interface VaniNames { animations: string[]; directions: string[] }
+
+/** The animation and direction names a skeleton file defines, or null if it is not one. */
+export function readVaniNames(json: string): VaniNames | null {
+    try {
+        const rig = JSON.parse(json);
+        const animations = (Array.isArray(rig.animations_arr) ? rig.animations_arr : [])
+            .map((entry: { name?: unknown }) => entry && entry.name).filter((name: unknown) => typeof name === "string" && name !== "");
+        const map = rig.bones_per_direction_map;
+        const directions = map && typeof map === "object" ? Object.keys(map) : [];
+        return directions.length > 0 ? { animations, directions } : null;
+    } catch (error) {
+        return null;
+    }
+}
+
+/**
+ * Pick the animation and direction for a block from the optional words after
+ * the file. A word must be exactly one of the file's own names; directions are
+ * whatever strings the file uses, so there are no aliases. With no animation
+ * word: "idle", else the file's first. With no direction word: "s", "south" or "down" if the file has
+ * one, else its first.
+ */
+export function chooseVaniPlayback(names: VaniNames, words: string[]): { animation: string; direction: string } | { error: string } {
+    let animation = "", direction = "";
+    const choices = "Animations: " + (names.animations.join(", ") || "none") + ". Directions: " + names.directions.join(", ") + ".";
+    for (const word of words) {
+        const isAnimation = names.animations.indexOf(word) >= 0, isDirection = names.directions.indexOf(word) >= 0;
+        if (isAnimation && !animation) animation = word;
+        else if (isDirection && !direction) direction = word;
+        else return { error: "\"" + word + "\" does not fit that file. " + choices };
+    }
+    const first = (wanted: string[], all: string[]): string => {
+        for (const name of wanted) if (all.indexOf(name) >= 0) return name;
+        return all[0] || "";
+    };
+    return {
+        animation: animation || first(["idle"], names.animations),
+        direction: direction || first(["s", "south", "down"], names.directions),
+    };
+}
+
+/** Where to put a block: 28 px ahead of a player facing `direction` (n, s, e, w or a diagonal such as ne). */
+export function staffBlockAhead(direction: string): [number, number] {
+    const known = /^[nsew]{1,2}$/.test(direction);
+    const dx = !known ? 0 : direction.indexOf("e") >= 0 ? 1 : direction.indexOf("w") >= 0 ? -1 : 0;
+    const dy = !known ? 1 : direction.indexOf("s") >= 0 ? 1 : direction.indexOf("n") >= 0 ? -1 : 0;
+    const reach = dx !== 0 && dy !== 0 ? 20 : 28;
+    return [dx * reach, dy * reach];
 }
