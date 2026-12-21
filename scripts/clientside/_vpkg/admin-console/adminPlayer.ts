@@ -260,6 +260,12 @@ function sendChatMessage(): void {
         chatInput.setAttribute("value", "");
         return;
     }
+    if (text.trim().charAt(0) === "/") {
+        appendLine(">", text.trim());
+        triggerServer("adminRunCommand", text.trim());
+        chatInput.setAttribute("value", "");
+        return;
+    }
     triggerServer("adminSendChat", text);
     chatInput.setAttribute("value", "");
 }
@@ -270,9 +276,19 @@ function sendChatMessage(): void {
 // normal chat dispatch continues. Bad operator input never throws — it echoes
 // a usage line into the console instead.
 
-function appendConsoleLine(text: string): void {
-    chatMessages.push({ sender: "[npc]", text: text });
+function appendLine(sender: string, text: string): void {
+    chatMessages.push({ sender: sender, text: text });
     renderChatMessages();
+}
+
+function appendConsoleLine(text: string): void {
+    appendLine("[npc]", text);
+}
+
+// A line of command output from the server (help, replies, errors).
+/** @trigger */
+function adminConsoleLine(text: string): void {
+    if (typeof text === "string") appendLine("", text);
 }
 
 function npcUsage(): void {
@@ -328,8 +344,9 @@ function renderChatMessages(): void {
     let rmlStr: string = "";
     for (let i: number = 0; i < chatMessages.length; i++) {
         const msg = chatMessages[i];
+        const label: string = msg.sender === "" ? "" : msg.sender === ">" ? ">" : msg.sender + ":";
         rmlStr += '<div><span class="admin-chat-sender">'
-            + escapeRml(msg.sender) + ':</span> <span class="admin-chat-text">'
+            + escapeRml(label) + '</span> <span class="admin-chat-text">'
             + escapeRml(msg.text) + '</span></div>';
     }
     container.innerRML = rmlStr;

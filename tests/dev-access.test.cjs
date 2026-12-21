@@ -15,7 +15,7 @@ test('boot and first login preserve game role without granting development acces
         query: async sql => sql.includes('COUNT(*)') ? [{ cnt: 0 }] : [{ username: 'legacy', permission: 'files:rw:/' }],
         run: async (...args) => { calls.push(args); },
     };
-    const context = { db, dev: { admins: { has: () => false }, permissions: { grantUser: (...args) => calls.push(args) } }, console };
+    const context = { db, dev: { admins: { has: () => false }, permissions: { grantUser: (...args) => calls.push(args) } }, console, notifyServer: () => {} };
     vm.createContext(context);
     vm.runInContext(source, context);
     context.onLoad();
@@ -97,7 +97,7 @@ test('full developer is equipped and initialized without a game role', async () 
     const db = { query: async sql => sql.includes('COUNT(*)') ? [{cnt: 1}] : [] };
     const player = { username: 'owner', addScript: s => calls.push(s), triggerClient: (...args) => messages.push(args) };
     const dev = { admins: { has: () => true }, permissions: { listUser: () => [] } };
-    const core = vm.createContext({ db, player, dev, console });
+    const core = vm.createContext({ db, player, dev, console, notifyServer: () => {} });
     vm.runInContext(source, core);
     await core.onPlayerLogin(player);
     assert.deepEqual(calls, ['_vpkg/admin-console/adminPlayer']);
@@ -167,4 +167,35 @@ test('admin chat only reaches current game members', async () => {
     core.adminDeliverGameChat('sender', 'Sender', 'revoked');
     await new Promise(resolve => setImmediate(resolve));
     assert.equal(received.length, 1);
+});
+
+test('registered commands are listed by /help and dispatched to their owner', () => {
+    const lines = [], hooks = [];
+    const core = vm.createContext({
+        console,
+        notifyServer: (...args) => hooks.push(args),
+        getServerPlayer: username => username === 'ada' ? { triggerClient: (script, fn, text) => lines.push(text) } : null,
+    });
+    vm.runInContext(source, core);
+    core.onAdminRegisterCommand({ name: 'Heal', usage: '/heal "username" 20', description: 'Restore HP', hook: 'onHeal', where: 'console' });
+    core.onAdminRegisterCommand({ name: 'spawn', usage: '/spawn', description: 'Go to spawn', where: 'game' });
+    core.onAdminRegisterCommand({ name: 'help', hook: 'onEvil' });          // reserved
+    core.onAdminRegisterCommand({ name: 'bad', hook: 'triggerSomething' }); // hook must be an on* name
+    core.onAdminRegisterCommand({ name: 'no spaces', hook: 'onX' });
+
+    core.onAdminConsoleCommand('ada', '/help');
+    assert.deepEqual(lines.filter(line => line.startsWith('/')).map(line => line.split(' ')[0]), ['/help', '/npc', '/heal', '/spawn']);
+    assert.ok(lines.indexOf('In game chat:') > lines.findIndex(line => line.startsWith('/heal')));
+
+    core.onAdminConsoleCommand('ada', '/HEAL "bob" 20');
+    assert.deepEqual(hooks, [['onHeal', 'ada', 'heal', '"bob" 20']]);
+
+    lines.length = 0;
+    core.onAdminConsoleCommand('ada', '/spawn');
+    core.onAdminConsoleCommand('ada', '/nope');
+    core.onAdminCommandReply('ada', 'bob HP 80 -> 100');
+    assert.equal(hooks.length, 1);
+    assert.match(lines[0], /game chat/);
+    assert.match(lines[1], /Unknown command \/nope/);
+    assert.equal(lines[2], 'bob HP 80 -> 100');
 });

@@ -184,6 +184,25 @@ function adminPermsRevoke(targetUser: string, permission: string): void {
     }
 }
 
+// --- Console commands ---
+// Anything typed in the console that starts with "/" and is not /npc. The
+// registry lives in the root script, so hand it over with the verified name.
+let commandWindowStart = 0;
+let commandsInWindow = 0;
+
+function adminRunCommand(text: string): void {
+    if (typeof text !== "string" || text.length === 0 || text.length > 300) return;
+    const username: string = player.username;
+    // ponytail: fixed 10-per-10s window per attachment; enough to stop a held key.
+    const now = Date.now();
+    if (now - commandWindowStart > 10000) { commandWindowStart = now; commandsInWindow = 0; }
+    if (++commandsInWindow > 10) return;
+    db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", username)
+        .then((rows: DbRow[]) => {
+            if (rows.length > 0 || dev.admins.has(username)) notifyServer("onAdminConsoleCommand", username, text);
+        });
+}
+
 // --- NPC Console Commands ---
 // Game superadmin-gated by the legacy game role.
 // Driven by the client console's `/npc count|list|despawn` chat commands.

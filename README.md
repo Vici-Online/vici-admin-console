@@ -18,6 +18,33 @@ next login.
 The first player to log in on a server with no admins becomes superadmin
 (`files:rw:/`).
 
+## Commands
+
+Type `/help` in the console's chat tab to list every command.
+
+The console ships `/help` and `/npc`. A game adds its own from any server
+script, and keeps the logic:
+
+```ts
+function registerAdminCommands(): void {
+    notifyServer("onAdminRegisterCommand", {
+        name: "heal", usage: '/heal "username" 20', description: "Restore a player's HP",
+        hook: "onMyHealCommand", where: "console" });
+}
+function onLoad(): void { registerAdminCommands(); }
+/** @trigger */
+function onAdminCommandsRequested(): void { registerAdminCommands(); } // console loaded after you
+
+/** @trigger */
+function onMyHealCommand(issuer: string, name: string, args: string): void {
+    // issuer is a verified console user. Decide here whether they may do this.
+    notifyServer("onAdminCommandReply", issuer, "done"); // shown in their console
+}
+```
+
+`where: "game"` (no `hook`) only lists a command that is typed in the game's own
+chat, so `/help` covers both places.
+
 ## Requirements
 
 - The host game ships `ViciDefaults/rml/utilities.rcss` and
