@@ -79,7 +79,7 @@ function adminLevel(username: string): Promise<number> {
 // script checks the issuer's level, then fans the command out as
 // onAdminCommand(issuer, name, args); the helper in the owning script runs it.
 
-interface AdminCommand { name: string; usage: string; description: string; level: number; aliases: string[]; }
+interface AdminCommand { name: string; usage: string; description: string; level: number; aliases: string[]; details: string[]; }
 
 const adminCommands: Record<string, AdminCommand> = {};
 const adminAliases: Record<string, string> = {};
@@ -106,6 +106,9 @@ function onAdminRegisterCommand(value: unknown): void {
         // No level, or a bad one, means superadmin only: forgetting fails safe.
         level: Number.isInteger(level) && level >= 1 && level <= 5 ? level : 5,
         aliases: aliases,
+        // Extra /help lines shown under the command: its sub-commands or arguments.
+        details: (Array.isArray(def.details) ? def.details : []).filter((line: unknown): line is string => typeof line === "string")
+            .slice(0, 12).map((line: string) => line.substring(0, 160)),
     };
     for (const alias of aliases) adminAliases[alias] = name;
 }
@@ -117,27 +120,33 @@ function adminConsoleReply(username: string, text: string): void {
 
 // Every command this level may use, built-ins first. /help and the console's
 // autocomplete both read from this, so they can never disagree.
-interface AdminCommandEntry { name: string; usage: string; description: string; aliases: string[]; }
+interface AdminCommandEntry { name: string; usage: string; description: string; aliases: string[]; details?: string[]; }
 
 function adminCommandEntries(level: number): AdminCommandEntry[] {
     const entries: AdminCommandEntry[] = [{ name: "help", usage: "/help", description: "Show this list", aliases: [] }];
     if (level >= 4) entries.push({ name: "npc", usage: "/npc count [map] | list [map] | despawn <id>",
         description: "Inspect and remove NPCs (console only)", aliases: [] });
     if (level >= STAFF_BLOCK_LEVEL) entries.push({ name: "staffblock", usage: "/staffblock",
-        description: "Place a staff block in front of you", aliases: [] });
+        description: "Place a staff block in front of you", aliases: [], details: [
+            "say text, then grab the block  -  Text above it (once, within 30 seconds of placing)",
+            "say :image <file>, then grab  -  Show an image (any time)",
+            "say :vani <file> [animation] [direction], then grab  -  Show a skeleton animation (any time)",
+            "say :delete, then grab  -  Remove the block",
+        ] });
     if (level >= 5) entries.push({ name: "level", usage: "/level <username> <0-5>",
         description: "Set a game admin's level; 0 removes them", aliases: [] });
     for (const name of Object.keys(adminCommands).sort()) {
         const command = adminCommands[name];
-        if (command.level <= level) entries.push({ name: name, usage: command.usage, description: command.description, aliases: command.aliases });
+        if (command.level <= level) entries.push({ name: name, usage: command.usage, description: command.description, aliases: command.aliases, details: command.details });
     }
     return entries;
 }
 
 function adminHelpLines(level: number): string[] {
     return [level > 0 ? "You are a level " + level + " admin. You can use:" : "You have no game admin level, so game commands are unavailable."]
-        .concat(adminCommandEntries(level).map((entry: AdminCommandEntry) =>
-            entry.usage + (entry.description ? "  -  " + entry.description : "")));
+        .concat(...adminCommandEntries(level).map((entry: AdminCommandEntry) =>
+            [entry.usage + (entry.description ? "  -  " + entry.description : "")]
+                .concat((entry.details || []).map((line: string) => "- " + line))));
 }
 
 // The console asks for this each time it opens, for its autocomplete.

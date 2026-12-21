@@ -21,6 +21,8 @@ export interface AdminCommandDef {
     level?: number;
     usage?: string;
     description?: string;
+    /** Extra `/help` lines shown under the command, such as its sub-commands. */
+    details?: string[];
     aliases?: string[];
     run: (issuer: string, args: string) => unknown;
 }
@@ -35,7 +37,7 @@ export function defineCommands(defs: Record<string, AdminCommandDef>): void {
         for (const name of Object.keys(all)) {
             const def = all[name];
             notifyServer("onAdminRegisterCommand", {
-                name: name, level: def.level, usage: def.usage, description: def.description, aliases: def.aliases,
+                name: name, level: def.level, usage: def.usage, description: def.description, aliases: def.aliases, details: def.details,
             });
         }
     };

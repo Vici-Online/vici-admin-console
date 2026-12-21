@@ -326,3 +326,19 @@ test('the client shows an image as a still particle, replaces it, renews it and 
     context.onUnload(npc);
     assert.equal(spawned[3].alive, false);
 });
+
+test('/help lists what to say to a staff block under /staffblock, for level 3 and up only', async () => {
+    const w = world({ ann: 3, low: 2 });
+    await w.say('ann', '/help');
+    const lines = w.replies.map(r => r[1]);
+    const at = lines.findIndex(line => line.startsWith('/staffblock'));
+    assert.ok(at >= 0);
+    const under = lines.slice(at + 1, at + 5);
+    assert.ok(under.every(line => line.startsWith('- ')), under.join(' | '));
+    assert.ok(under.some(line => line.includes(':vani <file> [animation] [direction]')));
+    assert.ok(under.some(line => line.includes(':image <file>')));
+    assert.ok(under.some(line => line.includes(':delete')));
+    w.replies.length = 0;
+    await w.say('low', '/help');
+    assert.ok(!w.replies.some(r => r[1].includes(':vani')));
+});

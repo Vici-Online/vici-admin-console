@@ -106,6 +106,9 @@ from. A file that is missing or will not load is refused.
 
 To delete a block, say `:delete` and grab it.
 
+`/help` lists these under `/staffblock`. A command a game registers can do the
+same by passing `details: ["..."]`, one line per sub-command or argument.
+
 **The game must report chat.** Its chat script calls
 `notifyServer("onPlayerChats", username, text)` for each line said in game chat.
 
