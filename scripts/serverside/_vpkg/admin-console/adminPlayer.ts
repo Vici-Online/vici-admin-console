@@ -35,9 +35,19 @@ function loadPermissions(): Promise<void> {
     cachedPermissions = dev.admins.has(player.username)
         ? ["files:rw:/"]
         : dev.permissions.listUser(player.username).map((entry: DevPermEntry) => "files:" + entry.mode + ":" + entry.path);
-    return db.query("SELECT permission FROM admin_permissions WHERE username = ? COLLATE NOCASE", player.username)
+    return gameLevel().then((level: number) => { gameSuperadmin = level >= 4; });
+}
+
+// This player's game admin level, 0 for none. Same rule as the root script:
+// configured devAdmins are 5, otherwise only the table gives a level.
+function gameLevel(): Promise<number> {
+    const wanted = player.username.toLowerCase();
+    if (dev.admins.listConfigured().some((name: string) => name.toLowerCase() === wanted)) return Promise.resolve(5);
+    return db.query("SELECT level FROM admin_users WHERE username = ? COLLATE NOCASE", player.username)
         .then((rows: DbRow[]) => {
-            gameSuperadmin = rows.some((row: DbRow) => row.permission === "files:rw:/" || row.permission === "game:npc");
+            if (rows.length === 0) return 0;
+            const level = Number(rows[0].level);
+            return Number.isInteger(level) && level >= 1 && level <= 5 ? level : 1;
         });
 }
 
@@ -72,10 +82,12 @@ function adminSendChat(text: string): void {
     const sender: string = (nickname && typeof nickname === "string")
         ? nickname : player.username;
     const username: string = player.username;
-    db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", username)
-        .then((rows: DbRow[]) => {
-            if (rows.length > 0) notifyServer("adminDeliverGameChat", username, sender, msg);
-        });
+    gameLevel().then((level: number) => {
+        if (level >= 1) return notifyServer("adminDeliverGameChat", username, sender, msg);
+        // Developers get the console for files without being game admins. Say
+        // so, instead of swallowing what they typed.
+        player.triggerClient("adminConsoleLine", "You don't have permission to chat here. Console chat is for game admins; ask a level 5 admin for a level.");
+    });
 }
 
 // --- File Browser Triggers ---
@@ -197,19 +209,17 @@ function adminRunCommand(text: string): void {
     const now = Date.now();
     if (now - commandWindowStart > 10000) { commandWindowStart = now; commandsInWindow = 0; }
     if (++commandsInWindow > 10) return;
-    db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", username)
-        .then((rows: DbRow[]) => {
-            if (rows.length > 0 || dev.admins.has(username)) notifyServer("onAdminConsoleCommand", username, text);
-        });
+    // The root script owns the registry and checks the level.
+    notifyServer("onAdminConsoleCommand", username, text);
 }
 
 // --- NPC Console Commands ---
-// Game superadmin-gated by the legacy game role.
+// Needs game admin level 4.
 // Driven by the client console's `/npc count|list|despawn` chat commands.
 
 function npcSuperadminDenied(): boolean {
     if (gameSuperadmin) return false;
-    player.triggerClient("adminNpcDenied", "permission denied: /npc requires a game admin role");
+    player.triggerClient("adminNpcDenied", "/npc needs level 4.");
     return true;
 }
 

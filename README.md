@@ -15,35 +15,51 @@ do not add it to `serverOptions.json`. The install loads it on the running
 server, so no restart is needed; admins already online get the console at their
 next login.
 
-The first player to log in on a server with no admins becomes superadmin
-(`files:rw:/`).
+## Admin levels
+
+Every game admin has a level from 1 to 5; 5 is superadmin. Levels live in the
+`level` column of `admin_users`.
+
+- Developers listed in the server's `devAdmins` configuration are always level 5.
+- Developers added at runtime (`dev.admins.add`) get the console and their file
+  access, but no level: only the table gives one. Without a level they cannot
+  use console chat or game commands, and the console tells them so.
+- A level 5 admin sets levels with `/level <username> <0-5>` (0 removes).
+- On a server with no admins and no configured `devAdmins`, the first player to
+  log in becomes level 5.
 
 ## Commands
 
-Type `/help` in the console's chat tab to list every command.
+Type `/help` in the console's chat tab to list the commands your level allows.
+Registered commands work from the console and from game chat.
 
-The console ships `/help` and `/npc`. A game adds its own from any server
-script, and keeps the logic:
+The console ships `/help`, `/level` (level 5) and `/npc` (level 4). A game adds
+its own from a root script and keeps the logic:
 
 ```ts
-function registerAdminCommands(): void {
-    notifyServer("onAdminRegisterCommand", {
-        name: "heal", usage: '/heal "username" 20', description: "Restore a player's HP",
-        hook: "onMyHealCommand", where: "console" });
-}
-function onLoad(): void { registerAdminCommands(); }
-/** @trigger */
-function onAdminCommandsRequested(): void { registerAdminCommands(); } // console loaded after you
+const { defineCommands } = await import("server/_vpkg/admin-console/commands");
 
-/** @trigger */
-function onMyHealCommand(issuer: string, name: string, args: string): void {
-    // issuer is a verified console user. Decide here whether they may do this.
-    notifyServer("onAdminCommandReply", issuer, "done"); // shown in their console
-}
+defineCommands({
+    heal: {
+        level: 3, aliases: ["mend"],
+        usage: '/heal "username" 20', description: "Restore a player's HP",
+        run: (issuer, args) => "healed", // shown in the issuer's console
+    },
+});
 ```
 
-`where: "game"` (no `hook`) only lists a command that is typed in the game's own
-chat, so `/help` covers both places.
+`level` is the lowest level allowed to run the command; leave it out and only
+level 5 can. The console checks it before `run` is called. `issuer` is the
+verified username and `args` is the text after the command name.
+
+For game chat, the game's chat script must forward slash commands with
+`notifyServer("onPlayerChatsCommand", username, { raw })`, where `raw` is the
+full line (`/heal "bob" 20`). A player with no level gets no response.
+
+The helper installs `onAdminCommandsRequested` and `onAdminCommand` on the
+calling script, so load order between your script and the console does not
+matter. A script that imports the helper will not load if this package is not
+installed.
 
 ## Requirements
 
