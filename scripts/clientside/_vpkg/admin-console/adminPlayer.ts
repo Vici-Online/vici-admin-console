@@ -43,7 +43,9 @@ let permsInitialized: boolean = false;
 // --- Lifecycle ---
 
 function onLoad(): void {
-    // Wait for adminInit trigger from server
+    // The server sends adminInit when it attaches this script, but a hot
+    // reload of this half starts from scratch, so ask again.
+    triggerServer("adminHello");
 }
 
 function onUnload(): void {

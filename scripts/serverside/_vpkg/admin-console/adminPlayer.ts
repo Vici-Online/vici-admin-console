@@ -23,6 +23,12 @@ function onLoad(pl: ServerPlayer): void {
 function onUnload(pl: ServerPlayer): void {
 }
 
+// The client half loses its state whenever it is hot-reloaded, so it asks
+// again from its own onLoad. Same check as onLoad above; never trusts the caller.
+function adminHello(): void {
+    onLoad(player);
+}
+
 // --- Permission Helpers ---
 
 function loadPermissions(): Promise<void> {
