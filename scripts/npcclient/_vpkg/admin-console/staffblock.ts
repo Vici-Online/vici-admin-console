@@ -37,7 +37,7 @@ function onUpdate(npc: NetworkedNpc): void {
     const text = typeof npc.clientR.text === "string" ? npc.clientR.text : "";
     if (text !== view.shownText) {
         view.shownText = text;
-        view.text.innerRML = escapeBlockText(text);
+        view.text.innerRML = "<span>" + escapeBlockText(text) + "</span>";
     }
     const image = typeof npc.clientR.image === "string" ? npc.clientR.image : "";
     if (image !== view.shownImage) {

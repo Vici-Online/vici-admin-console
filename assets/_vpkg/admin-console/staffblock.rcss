@@ -10,12 +10,19 @@ body#staffBlock {
     visibility: hidden;
     pointer-events: none;
 }
+/* A fixed width with centred content. The box is not sized to its text:
+   RmlUi measures it before the text is laid out, so a shrink-to-fit box would
+   leave the text starting at the block's centre instead of centred on it.
+   Long text wraps inside the box. */
 #staffBlock div {
-    white-space: nowrap;
+    width: 260dp;
+    text-align: center;
+    color: #D8DEE9;
+    font-size: 12dp;
+    line-height: 18dp;
+}
+#staffBlock span {
     padding: 1dp 5dp;
     border-radius: 3dp;
     background-color: #1A2130DD;
-    color: #D8DEE9;
-    font-size: 12dp;
-    line-height: 16dp;
 }
