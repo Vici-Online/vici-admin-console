@@ -48,7 +48,7 @@ Typing `/` in the chat box also suggests them as you type; Tab or a click fills
 in the name.
 Registered commands work from the console and from game chat.
 
-The console ships `/help`, `/level` (level 5) and `/npc` (level 4). A game adds
+The console ships `/help`, `/level` (level 5), `/npc` (level 4) and `/staffblock` (level 3). A game adds
 its own from a root script and keeps the logic:
 
 ```ts
@@ -75,6 +75,37 @@ The helper installs `onAdminCommandsRequested` and `onAdminCommand` on the
 calling script, so load order between your script and the console does not
 matter. A script that imports the helper will not load if this package is not
 installed.
+
+## Staff blocks
+
+A staff block is something an admin leaves in the world: a line of text, an
+animation or an image. Placing and deleting need level 3.
+
+1. Type `/staffblock`. A block appears in front of you.
+2. Within 10 seconds, say what it should show in game chat, then grab the
+   block. Only the admin who placed it can do this, and only once.
+
+| You say | The block shows |
+| --- | --- |
+| any text | that text, above the block |
+| `:vani fists.vani idle` | that skeleton, playing the named animation (the name is optional) |
+| `:image notice.png` | that image (PNG, JPG or GIF), drawn at the block's size |
+
+Give a file by its full path from the assets root, or by name alone and it is
+searched for. If several files share the name you are told the paths to choose
+from. A file that is missing or will not load is refused, and you can try
+again while the 10 seconds last.
+
+To delete a block, say `:delete` and grab it.
+
+**The game must provide the grab.** A block is set when a collider tagged
+`grab` on the player touches it. This package does not add that collider or
+the key that switches it on; the game does. Without it blocks can be placed
+but not set or deleted, other than with `/npc despawn`.
+
+Limits today: blocks are kept in memory, so a server restart clears them. The
+block carries a `solid` collider, but the engine does not yet stop players
+walking through NPCs.
 
 ## Requirements
 

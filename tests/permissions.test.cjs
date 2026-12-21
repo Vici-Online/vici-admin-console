@@ -7,7 +7,7 @@ const path = require('node:path');
 // Set ESBUILD_PATH to the esbuild executable, or put esbuild on PATH.
 const esbuild = process.env.ESBUILD_PATH || 'esbuild';
 const build = file => execFileSync(esbuild, [path.resolve(__dirname, '..', file)], { encoding: 'utf8' });
-const coreSource = build('scripts/serverside/_vpkg/admin-console/adminCore.ts');
+const coreSource = require('./core-source.cjs');
 const clientSource = build('scripts/clientside/_vpkg/admin-console/adminPlayer.ts');
 // Objects made inside the vm have another realm's prototypes; compare their plain shape.
 const plain = value => JSON.parse(JSON.stringify(value));
@@ -240,7 +240,7 @@ test('the command list a console gets matches its level', async () => {
     w.core.onAdminRegisterCommand({ name: 'heal', level: 3, usage: '/heal "username" 20' });
     const names = async who => { const out = await w.act(who, 'list'); w.core.onAdminCommandListRequest(who); await tick(); return JSON.parse(w.sent().at(-1)[2]).map(e => e.name); };
     assert.deepEqual(await names('low'), ['help', 'goto']);
-    assert.deepEqual(await names('top'), ['help', 'npc', 'level', 'goto', 'heal']);
+    assert.deepEqual(await names('top'), ['help', 'npc', 'staffblock', 'level', 'goto', 'heal']);
 });
 
 test('typing a slash suggests commands; Tab or a click completes the name', async () => {

@@ -2,6 +2,9 @@
 // Loaded at server startup. Owns the admin tables, game admin levels, and the
 // slash-command registry; equips the admin script on login.
 
+const { STAFF_BLOCK_LEVEL, decideStaffBlockGrab, resolveStaffBlockFile } =
+    await import("server/_vpkg/admin-console/staffblockrules");
+
 function onLoad(): void {
     console.log("[AdminCore] Initializing admin console...");
 
@@ -81,7 +84,7 @@ interface AdminCommand { name: string; usage: string; description: string; level
 const adminCommands: Record<string, AdminCommand> = {};
 const adminAliases: Record<string, string> = {};
 const adminCommandName = /^[a-z][a-z0-9_-]{0,31}$/;
-const adminBuiltins = ["help", "level", "npc"];
+const adminBuiltins = ["help", "level", "npc", "staffblock"];
 
 /** @trigger */
 function onAdminRegisterCommand(value: unknown): void {
@@ -120,6 +123,8 @@ function adminCommandEntries(level: number): AdminCommandEntry[] {
     const entries: AdminCommandEntry[] = [{ name: "help", usage: "/help", description: "Show this list", aliases: [] }];
     if (level >= 4) entries.push({ name: "npc", usage: "/npc count [map] | list [map] | despawn <id>",
         description: "Inspect and remove NPCs (console only)", aliases: [] });
+    if (level >= STAFF_BLOCK_LEVEL) entries.push({ name: "staffblock", usage: "/staffblock",
+        description: "Place a staff block in front of you", aliases: [] });
     if (level >= 5) entries.push({ name: "level", usage: "/level <username> <0-5>",
         description: "Set a game admin's level; 0 removes them", aliases: [] });
     for (const name of Object.keys(adminCommands).sort()) {
@@ -164,6 +169,7 @@ function adminRunCommand(issuer: string, text: string, fromConsole: boolean): vo
             return;
         }
         if (typed === "level") return adminSetLevel(issuer, level, args, say);
+        if (typed === "staffblock") return adminPlaceStaffBlock(issuer, level, say);
         const command = adminCommands[adminAliases[typed] || typed];
         if (!command) return say("Unknown command /" + typed + ". Type /help in the admin console for the list.");
         if (level < command.level) {
@@ -171,6 +177,72 @@ function adminRunCommand(issuer: string, text: string, fromConsole: boolean): vo
                 + (level > 0 ? "; you are level " + level + "." : "; you have no game admin level."));
         }
         notifyServer("onAdminCommand", issuer, command.name, args);
+    });
+}
+
+// --- Staff blocks ---
+// A block an admin leaves in the world. Its placer has ten seconds to say
+// something and grab it, which sets what it shows; after that it is locked.
+// Any admin of STAFF_BLOCK_LEVEL deletes one by saying :delete and grabbing it.
+// The rules are in staffblockrules.ts; this is the part that touches the engine.
+// Blocks are kept in memory only, so a server restart clears them.
+
+const STAFF_BLOCK_SKELETON = "_vpkg/admin-console/staffblock.vani";
+const STAFF_BLOCK_AHEAD: Record<string, [number, number]> = { s: [0, 28], n: [0, -28], e: [28, 0], w: [-28, 0] };
+
+function adminPlaceStaffBlock(issuer: string, level: number, say: (text: string) => void): void {
+    if (level < STAFF_BLOCK_LEVEL) return say("/staffblock needs level " + STAFF_BLOCK_LEVEL + ".");
+    const who = getServerPlayer(issuer);
+    if (!who || !who.map) return say("You need to be in the world to place a staff block.");
+    const ahead = STAFF_BLOCK_AHEAD[who.skeleton?.direction || "s"] || STAFF_BLOCK_AHEAD.s;
+    try {
+        spawnNpc({
+            map: who.map, x: Math.round(who.x + ahead[0]), y: Math.round(who.y + ahead[1]),
+            skeleton: STAFF_BLOCK_SKELETON, script: "_vpkg/admin-console/staffblock", keepAlive: true,
+            serverOnly: { staffBlock: true, placer: issuer, placedAt: Date.now(), locked: false },
+        });
+        say("Staff block placed. Say something and grab it within 10 seconds.");
+    } catch (error) {
+        say("The staff block could not be placed: " + error);
+    }
+}
+
+// From ns/staffblock: a player's grab collider touched a block. `said` is the
+// text in their chat bubble at that moment. This arrives a tick after the
+// touch, so the block or the player may already be gone.
+/** @trigger */
+function onStaffBlockGrab(npcId: unknown, username: unknown, said: unknown): void {
+    if (typeof npcId !== "number" || typeof username !== "string" || typeof said !== "string") return;
+    const before = getNpc(npcId);
+    if (!before || before.serverOnly.staffBlock !== true) return;
+    adminLevel(username).then((level: number) => {
+        const block = getNpc(npcId);
+        if (!block || block.serverOnly.staffBlock !== true) return;
+        const state = {
+            placer: String(block.serverOnly.placer), placedAt: Number(block.serverOnly.placedAt),
+            locked: block.serverOnly.locked === true,
+        };
+        const decision = decideStaffBlockGrab(state, username, level, said, Date.now());
+        if (decision.do === "nothing") return;
+        if (decision.do === "refuse") return adminConsoleReply(username, decision.message);
+        if (decision.do === "delete") {
+            despawnNpc(npcId);
+            console.log("[AdminCore] Staff block " + npcId + " deleted by " + username);
+            return;
+        }
+        const content = decision.content;
+        if (content.kind === "text") block.clientR.text = content.text;
+        else if (content.kind === "image" || content.kind === "vani") {
+            const file = resolveStaffBlockFile(content.path, (path: string) => fs.listDir(path));
+            if ("error" in file) return adminConsoleReply(username, file.error);
+            if (content.kind === "image") block.clientR.image = file.path;
+            else {
+                if (!block.setSkeleton(file.path)) return adminConsoleReply(username, "That file could not be loaded.");
+                if (content.animation) block.skeleton?.play({ animation: content.animation, repeat: true });
+            }
+        } else return;
+        block.serverOnly.locked = true;
+        console.log("[AdminCore] Staff block " + npcId + " set by " + username + ": " + content.kind);
     });
 }
 

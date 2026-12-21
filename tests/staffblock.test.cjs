@@ -67,3 +67,110 @@ test('a file is found by full path or by name', () => {
     const many = resolve('x.png').error;
     assert.ok(many.includes('a/x.png') && many.includes('b/x.png'), many);
 });
+
+// The root script's side: /staffblock and what a grab does to a real block.
+const coreSource = require('./core-source.cjs');
+const tick = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
+
+function world(levels) {
+    const npcs = new Map(), replies = [];
+    let nextId = 1, now = 1000, loads = true;
+    const db = {
+        exec: async () => {}, run: async () => {},
+        query: async (sql, name) => sql.includes('pragma_table_info') ? [{ name: 'level' }]
+            : sql.startsWith('SELECT level FROM admin_users') ? (levels[name] ? [{ level: levels[name] }] : []) : [],
+    };
+    const player = name => ({
+        username: name, map: 'world#0,0', x: 100, y: 200, skeleton: { direction: 'e' },
+        triggerClient: (script, fn, text) => replies.push([name, text]),
+    });
+    const context = vm.createContext({
+        console: { log() {}, warn() {} }, db, notifyServer() {},
+        dev: { admins: { listConfigured: () => [] }, permissions: { listUser: () => [], listAll: () => [] } },
+        fs: { listDir: dir => dir === '/' ? [{ name: 'art', isDirectory: true }]
+            : dir === '/art' ? [{ name: 'pic.png', isDirectory: false }, { name: 'rig.vani', isDirectory: false }] : [] },
+        Date: { now: () => now },
+        getServerPlayer: name => player(name),
+        spawnNpc: opts => {
+            const id = nextId++, played = [];
+            npcs.set(id, { ...opts, clientR: {}, played, skeletonPath: opts.skeleton,
+                skeleton: { play: o => played.push(o.animation) },
+                setSkeleton(file) { if (loads) this.skeletonPath = file; return loads; } });
+            return id;
+        },
+        getNpc: id => npcs.get(id), despawnNpc: id => npcs.delete(id),
+    });
+    vm.runInContext(coreSource, context);
+    return {
+        npcs, replies,
+        say: async (who, text) => { context.onAdminConsoleCommand(who, text); await tick(); },
+        grab: async (id, who, said) => { context.onStaffBlockGrab(id, who, said); await tick(); },
+        later: ms => { now += ms; }, failLoads: () => { loads = false; },
+    };
+}
+
+test('/staffblock places a block in front of a level 3 admin and refuses a level 2', async () => {
+    const w = world({ ann: 3, low: 2 });
+    await w.say('low', '/staffblock');
+    assert.equal(w.npcs.size, 0);
+    assert.match(w.replies.at(-1)[1], /needs level 3/);
+    await w.say('ann', '/staffblock');
+    const block = w.npcs.get(1);
+    assert.deepEqual([block.map, block.x, block.y, block.keepAlive], ['world#0,0', 128, 200, true]);
+    assert.equal(block.script, '_vpkg/admin-console/staffblock');
+    assert.deepEqual(plain(block.serverOnly), { staffBlock: true, placer: 'ann', placedAt: 1000, locked: false });
+});
+
+test('the placer sets text once; others and late grabs change nothing', async () => {
+    const w = world({ ann: 3, bob: 5 });
+    await w.say('ann', '/staffblock');
+    await w.grab(1, 'bob', 'mine now');
+    await w.grab(1, 'ann', '');
+    assert.deepEqual(plain(w.npcs.get(1).clientR), {});
+    await w.grab(1, 'ann', '<b>hi</b>');
+    assert.equal(w.npcs.get(1).clientR.text, '<b>hi</b>');
+    await w.grab(1, 'ann', 'again');
+    assert.equal(w.npcs.get(1).clientR.text, '<b>hi</b>');
+
+    await w.say('ann', '/staffblock');
+    w.later(10001);
+    await w.grab(2, 'ann', 'too late');
+    assert.deepEqual(plain(w.npcs.get(2).clientR), {});
+});
+
+test(':image and :vani find the file by name; a bad one is refused and can be retried', async () => {
+    const w = world({ ann: 3 });
+    await w.say('ann', '/staffblock');
+    await w.grab(1, 'ann', ':image nope.png');
+    assert.equal(w.replies.at(-1)[1], 'That file could not be found.');
+    await w.grab(1, 'ann', ':image pic.png');
+    assert.equal(w.npcs.get(1).clientR.image, 'art/pic.png');
+
+    await w.say('ann', '/staffblock');
+    w.failLoads();
+    await w.grab(2, 'ann', ':vani rig.vani spin');
+    assert.equal(w.replies.at(-1)[1], 'That file could not be loaded.');
+    assert.equal(w.npcs.get(2).serverOnly.locked, false);
+});
+
+test(':vani swaps the skeleton and plays the named animation', async () => {
+    const w = world({ ann: 3 });
+    await w.say('ann', '/staffblock');
+    await w.grab(1, 'ann', ':vani art/rig.vani spin');
+    assert.equal(w.npcs.get(1).skeletonPath, 'art/rig.vani');
+    assert.deepEqual(plain(w.npcs.get(1).played), ['spin']);
+    assert.equal(w.npcs.get(1).serverOnly.locked, true);
+});
+
+test(':delete removes a block for level 3; a grab on a missing or foreign NPC is ignored', async () => {
+    const w = world({ ann: 3, bob: 3, low: 2 });
+    await w.say('ann', '/staffblock');
+    await w.grab(1, 'low', ':delete');
+    assert.equal(w.npcs.size, 1);
+    await w.grab(1, 'bob', ':delete');
+    assert.equal(w.npcs.size, 0);
+    await w.grab(1, 'bob', ':delete');
+    w.npcs.set(9, { serverOnly: {}, clientR: {} });
+    await w.grab(9, 'ann', 'hello');
+    assert.deepEqual(plain(w.npcs.get(9).clientR), {});
+});
