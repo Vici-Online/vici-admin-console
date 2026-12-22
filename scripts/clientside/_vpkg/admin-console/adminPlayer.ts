@@ -723,11 +723,11 @@ interface NpcListRow {
     map: string;
     x: number;
     y: number;
-    dir: number;
     scripts: string[];
     hibernated: boolean;
     ageTicks: number;
-    keepAlive: boolean;
+    unwatched: "pause" | "despawn" | "run";
+    persist: boolean;
     spawnedBy: string;
 }
 

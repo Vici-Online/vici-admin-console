@@ -211,7 +211,7 @@ function adminPlaceStaffBlock(issuer: string, level: number, say: (text: string)
     try {
         spawnNpc({
             map: who.map, x: Math.round(who.x + ahead[0]), y: Math.round(who.y + ahead[1]),
-            skeleton: STAFF_BLOCK_SKELETON, script: "_vpkg/admin-console/staffblock", keepAlive: true,
+            skeleton: STAFF_BLOCK_SKELETON, script: "_vpkg/admin-console/staffblock", unwatched: "run",
             serverOnly: { staffBlock: true, placer: issuer, placedAt: Date.now(), textSet: false },
         });
         say("Staff block placed. Say its text and grab it within 30 seconds. :image or :vani works at any time.");

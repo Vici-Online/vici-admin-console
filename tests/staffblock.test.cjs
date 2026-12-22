@@ -134,6 +134,8 @@ function world(levels) {
         Date: { now: () => now },
         getServerPlayer: name => player(name),
         spawnNpc: opts => {
+            // The engine removed keepAlive and throws on it.
+            if ('keepAlive' in opts) throw new TypeError('spawnNpc: keepAlive was removed; use unwatched: "run"');
             const id = nextId++, played = [];
             const attached = [];
             npcs.set(id, { ...opts, clientR: {}, played, attached, skeletonPath: opts.skeleton,
@@ -161,7 +163,7 @@ test('/staffblock places a block in front of a level 3 admin and refuses a level
     assert.match(w.replies.at(-1)[1], /needs level 3/);
     await w.say('ann', '/staffblock');
     const block = w.npcs.get(1);
-    assert.deepEqual([block.map, block.x, block.y, block.keepAlive], ['world#0,0', 128, 200, true]);
+    assert.deepEqual([block.map, block.x, block.y, block.unwatched], ['world#0,0', 128, 200, 'run']);
     assert.equal(block.script, '_vpkg/admin-console/staffblock');
     assert.deepEqual(plain(block.serverOnly), { staffBlock: true, placer: 'ann', placedAt: 1000, textSet: false });
 });
