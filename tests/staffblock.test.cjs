@@ -256,15 +256,38 @@ test('what was said is remembered for ten seconds and used once', async () => {
 
     await w.say('ann', '/staffblock');
     await w.say('ann', '/staffblock');
-    w.chat('ann', ':delete');
+    w.chat('ann', 'second');
     await w.touch(2, 'ann');
     await w.touch(3, 'ann');
-    assert.deepEqual([w.npcs.has(2), w.npcs.has(3)], [false, true]);
+    assert.deepEqual([w.npcs.get(2).clientR.text, plain(w.npcs.get(3).clientR)], ['second', {}]);
 
     w.chat('ann', 'stale');
     w.later(10001);
     await w.touch(3, 'ann');
     assert.deepEqual(plain(w.npcs.get(3).clientR), {});
+});
+
+test(':delete stays armed: each delete renews the ten seconds, until something else is said', async () => {
+    const w = world({ ann: 3 });
+    for (let i = 0; i < 4; i++) await w.say('ann', '/staffblock');
+    w.chat('ann', ':delete');
+    w.later(9000);
+    await w.touch(1, 'ann');
+    w.later(9000);
+    await w.touch(2, 'ann');
+    assert.deepEqual([w.npcs.has(1), w.npcs.has(2)], [false, false]);
+    w.later(10001);
+    await w.touch(3, 'ann');
+    assert.ok(w.npcs.has(3));
+    w.chat('ann', ':delete');
+    w.chat('ann', 'never mind');
+    await w.touch(4, 'ann');
+    assert.ok(w.npcs.has(4));
+});
+
+test('the overlay cannot take keyboard focus, so a block appearing does not pull it from a chat bar', () => {
+    const rcss = require('node:fs').readFileSync(path.resolve(__dirname, '..', 'assets/_vpkg/admin-console/staffblock.rcss'), 'utf8');
+    assert.match(rcss, /body#staffBlock\s*\{[^}]*\bfocus:\s*none;/);
 });
 
 test('a PNG reports its pixel size; anything else does not', () => {

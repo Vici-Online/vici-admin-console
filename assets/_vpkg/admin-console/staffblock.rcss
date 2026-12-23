@@ -3,6 +3,9 @@ body#staffBlock {
     background-color: transparent;
     font-family: "Source Code Pro";
     pointer-events: none;
+    /* Showing a document gives it keyboard focus, which would pull the
+       player out of a chat bar each time a block appears. */
+    focus: none;
 }
 #staffBlock div {
     position: absolute;
