@@ -104,7 +104,9 @@ Give a file by its full path from the assets root, or by name alone and it is
 searched for. If several files share the name you are told the paths to choose
 from. A file that is missing or will not load is refused.
 
-To delete a block, say `:delete` and grab it.
+To delete a block, say `:delete` and grab it. `:delete` stays armed: keep
+grabbing to remove more blocks. Each delete renews the 10 seconds, and saying
+anything else disarms it.
 
 `/help` lists these under `/staffblock`. A command a game registers can do the
 same by passing `details: ["..."]`, one line per sub-command or argument.

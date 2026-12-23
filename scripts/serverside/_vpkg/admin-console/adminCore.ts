@@ -257,7 +257,9 @@ function onStaffBlockGrab(npcId: unknown, username: unknown): void {
         if (decision.do === "nothing") return;
         if (decision.do === "refuse") return adminConsoleReply(username, decision.message);
         if (decision.do === "delete") {
-            delete staffBlockSaid[key];
+            // :delete stays armed, so several blocks can go one after another.
+            // Each delete renews the window; saying anything else disarms it.
+            heard.at = Date.now();
             despawnNpc(npcId);
             console.log("[AdminCore] Staff block " + npcId + " deleted by " + username);
             return;
