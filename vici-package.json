@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "name": "admin-console",
   "version": "1.0.5",
-  "description": "In-game admin console: admin chat, levels and permissions, slash commands, NPC tools. F12 to toggle.",
+  "description": "In-game admin console: admin chat, levels and permissions, slash commands, NPC tools. F12 to toggle, or the Admin button on phones and tablets.",
   "source": "https://github.com/Vici-Online/vici-admin-console",
   "rootScripts": ["_vpkg/admin-console/adminCore.ts"]
 }

@@ -401,6 +401,28 @@ body {
     color: #7FC8F0;
 }
 
+/* Phones and tablets. An invisible margin around the small controls gives a finger
+   room; lists and permission buttons get taller rows instead, since they scroll. */
+#adminDragHandle, #resizeHandle { drag: drag; }
+.hit { display: none; }
+.touch .hit {
+    display: block;
+    position: absolute;
+    left: -14dp;
+    right: -8dp;
+    top: -6dp;
+    bottom: -16dp;
+}
+.touch #adminCloseBtn, .touch #adminTabs button, .touch #chatSendBtn, .touch #resizeHandle { position: relative; }
+.touch #adminTabs .hit { left: 0; right: 0; top: 0; }
+.touch #chatSendBtn .hit { top: -12dp; bottom: -12dp; }
+.touch #resizeHandle .hit { left: -30dp; top: -30dp; right: 0; bottom: 0; }
+.touch #adminDragHandle { flex: 1 1 auto; }
+.touch .admin-suggest-row, .touch .admin-suggest-row-on,
+.touch .admin-perms-person, .touch .admin-perms-person-on, .touch .admin-perms-folder { padding-top: 13dp; padding-bottom: 13dp; }
+.touch .admin-btn, .touch .admin-btn-off, .touch .admin-btn-go, .touch .admin-btn-danger,
+.touch .admin-chip, .touch .admin-chip-on { padding: 14dp 16dp; }
+
 /* Secondary text ("No file access.", hints). Last on purpose: it has to win
    over the colours above. */
 .admin-empty {
