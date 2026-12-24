@@ -457,6 +457,8 @@ function handleNpcCommand(text: string): boolean {
     return true;
 }
 
+// Braces and "[" too: RmlUi reads {{...}} as a data binding and [[key]] as a
+// translation, and an unpaired {{ or }} drops the whole innerRML string.
 function escapeRml(text: string): string {
     let result: string = "";
     for (let i: number = 0; i < text.length; i++) {
@@ -464,6 +466,9 @@ function escapeRml(text: string): string {
         if (ch === "<") result += "&lt;";
         else if (ch === ">") result += "&gt;";
         else if (ch === "&") result += "&amp;";
+        else if (ch === "{") result += "&#123;";
+        else if (ch === "}") result += "&#125;";
+        else if (ch === "[") result += "&#91;";
         else result += ch;
     }
     return result;

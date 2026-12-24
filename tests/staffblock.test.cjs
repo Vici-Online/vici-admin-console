@@ -325,13 +325,13 @@ test('the client shows an image as a still particle, replaces it, renews it and 
     context.onUpdate(npc);
     assert.equal(spawned.length, 0);
 
-    npc.clientR = { image: 'art/pic.png', imageW: 48, imageH: 20, text: 'a<b' };
+    npc.clientR = { image: 'art/pic.png', imageW: 48, imageH: 20, text: 'a<b }} [[key]]' };
     context.onUpdate(npc);
     context.onUpdate(npc);
     assert.equal(spawned.length, 1);
     const def = plain(spawned[0].def);
     assert.deepEqual([def.texture, def.size, def.sizeY, def.count, def.alpha, def.alphaEnd, def.follow.npc], ['art/pic.png', 48, 20, 1, 1, 1, 7]);
-    assert.equal(text.innerRML, '<span>a&#60;b</span>');
+    assert.equal(text.innerRML, '<span>a&#60;b &#125;&#125; &#91;&#91;key]]</span>');
 
     spawned[0].alive = false;                 // the particle's life ran out
     context.onUpdate(npc);

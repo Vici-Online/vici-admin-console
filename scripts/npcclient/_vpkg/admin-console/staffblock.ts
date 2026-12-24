@@ -19,8 +19,10 @@ interface BlockView {
 const blockViews = new Map<number, BlockView>();
 const IMAGE_LIFE_SECONDS = 600;
 
+// Braces and "[" too: RmlUi reads {{...}} as a data binding and [[key]] as a
+// translation, and an unpaired {{ or }} drops the whole string.
 function escapeBlockText(text: string): string {
-    return text.replace(/&/g, "&#38;").replace(/</g, "&#60;").replace(/>/g, "&#62;");
+    return text.replace(/[&<>{}[]/g, ch => "&#" + ch.charCodeAt(0) + ";");
 }
 
 function onLoad(npc: NetworkedNpc): void {

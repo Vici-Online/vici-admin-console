@@ -102,3 +102,12 @@ test('the mouse still drags by polling, and stops when its button is up', async 
     context.onUpdate();
     assert.deepEqual([win.style.left, win.style.top], ['160dp', '70dp']);
 });
+
+// RmlUi drops the whole innerRML string when it holds an unpaired {{ or }}, so one
+// message would blank the entire chat history.
+test('admin chat shows braces and brackets as typed', async () => {
+    const { context, shell } = await opened('desktop');
+    context.adminChatReceive('ann', 'oops }} {{ [[key]] <b> &');
+    assert.ok(shell.getElementById('chatMessages').innerRML.includes(
+        '<span class="admin-chat-text">oops &#125;&#125; &#123;&#123; &#91;&#91;key]] &lt;b&gt; &amp;</span>'));
+});
