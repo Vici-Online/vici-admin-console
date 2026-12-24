@@ -9,13 +9,13 @@
             <!-- Title bar -->
             <div class="admin-titlebar flex flex-row justify-between items-center">
                 <span id="adminDragHandle" class="admin-title">Vici Admin Console</span>
-                <button id="adminCloseBtn" class="admin-close-btn">X</button>
+                <button id="adminCloseBtn" class="admin-close-btn">X<div class="hit"></div></button>
             </div>
 
             <!-- Tab bar -->
             <div id="adminTabs" class="admin-tabs flex flex-row">
-                <button id="tab-chat" class="admin-tab-active">Chat</button>
-                <button id="tab-permissions" class="admin-tab">Permissions</button>
+                <button id="tab-chat" class="admin-tab-active">Chat<div class="hit"></div></button>
+                <button id="tab-permissions" class="admin-tab">Permissions<div class="hit"></div></button>
             </div>
 
             <!-- Content area -->
@@ -26,7 +26,7 @@
                     <div id="chatSuggest" class="admin-suggest" style="display: none;"></div>
                     <div class="admin-chat-input-row flex flex-row gap-1">
                         <input id="chatInput" type="text" class="admin-chat-input flex-1" />
-                        <button id="chatSendBtn" class="admin-chat-send-btn">Send</button>
+                        <button id="chatSendBtn" class="admin-chat-send-btn">Send<div class="hit"></div></button>
                     </div>
                 </div>
 
@@ -55,7 +55,7 @@
 
             <!-- Resize grip (bottom-right corner) -->
             <div class="flex flex-row justify-end">
-                <div id="resizeHandle" class="admin-resize-grip">//</div>
+                <div id="resizeHandle" class="admin-resize-grip">//<div class="hit"></div></div>
             </div>
         </div>
     </body>

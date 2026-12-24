@@ -2,7 +2,7 @@
 
 v1.0.0 is broken (manifest lacks `formatVersion`; install refuses it). Use v1.0.1+.
 
-The Vici in-game admin console (F12): admin chat, admin levels and permissions, slash commands, NPC tools.
+The Vici in-game admin console (F12, or the Admin button on phones and tablets): admin chat, admin levels and permissions, slash commands, NPC tools.
 
 ## Install
 

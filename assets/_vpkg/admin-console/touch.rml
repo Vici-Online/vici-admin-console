@@ -1,0 +1,9 @@
+<rml>
+    <head>
+        <title>Admin Button</title>
+        <link type="text/rcss" href="touch.rcss"/>
+    </head>
+    <body id="adminTouchBody">
+        <div id="adminTouch">Admin</div>
+    </body>
+</rml>

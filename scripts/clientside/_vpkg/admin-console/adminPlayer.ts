@@ -19,6 +19,15 @@ let resizeStartY: number = 0;
 let resizeStartW: number = 0;
 let resizeStartH: number = 0;
 
+/** Where the finger holding a handle is, or null for the mouse. A finger never moves the
+ * mouse or presses its button, so its position comes from the RML events instead. */
+let finger: { x: number; y: number } | null = null;
+
+/** The Admin button shown to admins on phones and tablets, which have no F12. */
+let touchDoc: RmlDocument | null = null;
+/** False once unloaded, for a button document that arrives late. */
+let loaded: boolean = false;
+
 const MIN_WIDTH: number = 200;
 const MIN_HEIGHT: number = 150;
 
@@ -62,11 +71,57 @@ let permsStatusText: string = "";
 function onLoad(): void {
     // The server sends adminInit when it attaches this script, but a hot
     // reload of this half starts from scratch, so ask again.
+    loaded = true;
     triggerServer("adminHello");
 }
 
 function onUnload(): void {
+    loaded = false;
     closeConsole();
+    touchDoc?.close();
+    touchDoc = null;
+}
+
+/** Whether to offer touch controls. A client older than the touch API counts as a desktop. */
+function touchDevice(): boolean {
+    return typeof getDeviceType === "function" && getDeviceType() !== "desktop";
+}
+
+/** Load the Admin button once, for an admin on a phone or tablet. */
+function showTouchButton(): void {
+    if (touchDoc || !touchDevice()) return;
+    rml.loadDocument("_vpkg/admin-console/touch.rml").then((doc: RmlDocument) => {
+        if (!loaded || touchDoc) { doc.close(); return; }
+        touchDoc = doc;
+        if (!adminOpen) doc.show();
+    }).catch((error: unknown) => console.warn("[Admin] touch button: " + error));
+}
+
+/** Open the console from the Admin button.
+ * @param touch Finger that landed outside every interactive document. */
+function onTouchStart(touch: TouchPoint): void {
+    const button: RmlElement | null = touchDoc && !adminOpen ? touchDoc.getElementById("adminTouch") : null;
+    if (button && touch.x >= button.offsetLeft && touch.x < button.offsetLeft + button.offsetWidth
+        && touch.y >= button.offsetTop && touch.y < button.offsetTop + button.offsetHeight) openConsole();
+}
+
+/** Follow whatever pressed a handle, until it lets go.
+ * @param handle Element with `drag: drag` in admin.rcss.
+ * @param start Records the starting geometry for a press at x, y. */
+function onHandle(handle: RmlElement, start: (x: number, y: number) => void): void {
+    handle.addEventListener("mousedown", (ev: RmlEvent) => {
+        finger = isMouseButtonDown("Left") ? null : { x: ev.mouseX, y: ev.mouseY };
+        start(finger ? finger.x : getMouseX(), finger ? finger.y : getMouseY());
+    });
+    handle.addEventListener("drag", (ev: RmlEvent) => {
+        if (finger) finger = { x: ev.mouseX, y: ev.mouseY };
+    });
+    for (const type of ["mouseup", "dragend"]) handle.addEventListener(type, () => {
+        if (!finger) return;    // the mouse is released in onUpdate
+        finger = null;
+        dragging = false;
+        resizing = false;
+    });
 }
 
 // Edge-triggered lifecycle hook: the engine fires this once on the frame F12
@@ -101,13 +156,13 @@ function onUpdate(): void {
     // Poll mouse state for drag/resize (bypasses RmlUI hit-testing)
     const win: RmlElement | null = adminDoc ? adminDoc.getElementById("adminWindow") : null;
     if (win && (dragging || resizing)) {
-        if (!isMouseButtonDown("Left")) {
+        if (!finger && !isMouseButtonDown("Left")) {
             dragging = false;
             resizing = false;
             return;
         }
-        const mx: number = getMouseX();
-        const my: number = getMouseY();
+        const mx: number = finger ? finger.x : getMouseX();
+        const my: number = finger ? finger.y : getMouseY();
         if (dragging) {
             const dx: number = mx - dragStartX;
             const dy: number = my - dragStartY;
@@ -132,9 +187,11 @@ function onUpdate(): void {
 function openConsole(): void {
     if (adminOpen || !isAdmin) return;
     adminOpen = true;
+    touchDoc?.hide();
 
     rml.loadDocument("_vpkg/admin-console/shell.rml").then((doc: RmlDocument) => {
         adminDoc = doc;
+        if (touchDevice()) doc.className = "touch";
 
         const win: RmlElement | null = doc.getElementById("adminWindow");
 
@@ -152,10 +209,10 @@ function openConsole(): void {
         // Drag handle (title text)
         const dragHandle: RmlElement | null = doc.getElementById("adminDragHandle");
         if (dragHandle && win) {
-            dragHandle.addEventListener("mousedown", () => {
+            onHandle(dragHandle, (x: number, y: number) => {
                 dragging = true;
-                dragStartX = getMouseX();
-                dragStartY = getMouseY();
+                dragStartX = x;
+                dragStartY = y;
                 dragStartLeft = win.offsetLeft;
                 dragStartTop = win.offsetTop;
             });
@@ -164,10 +221,10 @@ function openConsole(): void {
         // Resize handle
         const handle: RmlElement | null = doc.getElementById("resizeHandle");
         if (handle && win) {
-            handle.addEventListener("mousedown", () => {
+            onHandle(handle, (x: number, y: number) => {
                 resizing = true;
-                resizeStartX = getMouseX();
-                resizeStartY = getMouseY();
+                resizeStartX = x;
+                resizeStartY = y;
                 resizeStartW = win.offsetWidth;
                 resizeStartH = win.offsetHeight;
             });
@@ -196,6 +253,8 @@ function closeConsole(): void {
     adminOpen = false;
     dragging = false;
     resizing = false;
+    finger = null;
+    touchDoc?.show();
 }
 
 // --- Tab System ---
@@ -655,6 +714,7 @@ function adminInit(level: number): void {
     isAdmin = true;
     myLevel = typeof level === "number" ? level : 0;
     console.log("[Admin] Console ready. Press F12 to toggle.");
+    showTouchButton();
 }
 
 /** @trigger */
