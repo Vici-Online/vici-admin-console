@@ -19,6 +19,12 @@ jobs:
         with:
           node-version: 22
       - run: npm install --global esbuild
+      # The package this one depends on, at the oldest version it accepts.
+      - uses: actions/checkout@v4
+        with:
+          repository: Vici-Online/vici-fundamentals
+          ref: v1.0.0
+          path: vici-fundamentals
       - name: Package tests
         run: for t in tests/*.test.cjs; do node "$t"; done
       - name: Release script tests
