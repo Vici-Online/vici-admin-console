@@ -2,8 +2,10 @@
 // Loaded at server startup. Owns the admin tables, game admin levels, and the
 // slash-command registry; equips the admin script on login.
 
-const { STAFF_BLOCK_LEVEL, decideStaffBlockGrab, resolveStaffBlockFile, decodeBase64Text, readVaniNames,
-    chooseVaniPlayback, staffBlockAhead, pngSize } = await import("server/_vpkg/admin-console/staffblockrules");
+const { STAFF_BLOCK_LEVEL, decideStaffBlockGrab, resolveStaffBlockFile, readVaniNames,
+    chooseVaniPlayback, pngSize } = await import("server/_vpkg/admin-console/staffblockrules");
+const { readText } = await import("server/_vpkg/vici-fundamentals/files");
+const { ahead } = await import("shared/_vpkg/vici-fundamentals/directions");
 
 function onLoad(): void {
     console.log("[AdminCore] Initializing admin console...");
@@ -207,10 +209,10 @@ function adminPlaceStaffBlock(issuer: string, level: number, say: (text: string)
     if (level < STAFF_BLOCK_LEVEL) return say("/staffblock needs level " + STAFF_BLOCK_LEVEL + ".");
     const who = getServerPlayer(issuer);
     if (!who || !who.map) return say("You need to be in the world to place a staff block.");
-    const ahead = staffBlockAhead(who.skeleton?.direction || "s");
+    const [dx, dy] = ahead(who.skeleton?.direction || "s", 28);
     try {
         spawnNpc({
-            map: who.map, x: Math.round(who.x + ahead[0]), y: Math.round(who.y + ahead[1]),
+            map: who.map, x: Math.round(who.x + dx), y: Math.round(who.y + dy),
             skeleton: STAFF_BLOCK_SKELETON, script: "_vpkg/admin-console/staffblock", unwatched: "run",
             serverOnly: { staffBlock: true, placer: issuer, placedAt: Date.now(), textSet: false },
         });
@@ -282,7 +284,7 @@ function onStaffBlockGrab(npcId: unknown, username: unknown): void {
         } else if (content.kind === "vani") {
             const file = resolveStaffBlockFile(content.path, (path: string) => fs.listDir(path));
             if ("error" in file) return refuse(file.error);
-            const names = readVaniNames(decodeBase64Text(fs.readFile(file.path)));
+            const names = readVaniNames(readText(file.path));
             if (!names) return refuse("That file could not be loaded.");
             const playback = chooseVaniPlayback(names, content.words);
             if ("error" in playback) return refuse(playback.error);
