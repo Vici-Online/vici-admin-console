@@ -18,6 +18,7 @@ function onUnload(pl: ServerPlayer): void {
 
 // The client half loses its state whenever it is hot-reloaded, so it asks
 // again from its own onLoad. Same check as onLoad above; never trusts the caller.
+/** @trigger */
 function adminHello(): void {
     onLoad(player);
 }
@@ -45,6 +46,7 @@ function withLevel(use: (level: number) => void): void {
 
 // --- Chat ---
 
+/** @trigger */
 function adminSendChat(text: string): void {
     if (typeof text !== "string" || text.trim().length === 0) return;
     const msg: string = text.trim().substring(0, 500);
@@ -64,12 +66,14 @@ function adminSendChat(text: string): void {
 // --- Permissions tab ---
 // The root script owns people, levels and file rules, and checks that the
 // caller is level 5. This only passes the request on under the verified name.
+/** @trigger */
 function adminPermsAction(action: string, a?: unknown, b?: unknown, c?: unknown): void {
     if (typeof action === "string") notifyServer("onAdminPermsAction", player.username, action, a, b, c);
 }
 
 // --- Console commands ---
 // The commands this admin's level allows, for the console's autocomplete.
+/** @trigger */
 function adminCommandList(): void {
     notifyServer("onAdminCommandListRequest", player.username);
 }
@@ -79,6 +83,7 @@ function adminCommandList(): void {
 let commandWindowStart = 0;
 let commandsInWindow = 0;
 
+/** @trigger */
 function adminRunCommand(text: string): void {
     if (typeof text !== "string" || text.length === 0 || text.length > 300) return;
     const username: string = player.username;
@@ -100,6 +105,7 @@ function npcSuperadminDenied(): boolean {
     return true;
 }
 
+/** @trigger */
 function adminNpcCount(arg?: string): void {
     if (npcSuperadminDenied()) return;
     const map: string = (typeof arg === "string") ? arg.trim() : "";
@@ -112,6 +118,7 @@ function adminNpcCount(arg?: string): void {
     player.triggerClient("adminNpcCountResult", JSON.stringify({ total: rows.length, byMap: byMap }));
 }
 
+/** @trigger */
 function adminNpcList(arg?: string): void {
     if (npcSuperadminDenied()) return;
     const map: string = (typeof arg === "string") ? arg.trim() : "";
@@ -121,6 +128,7 @@ function adminNpcList(arg?: string): void {
     player.triggerClient("adminNpcListResult", JSON.stringify(rows));
 }
 
+/** @trigger */
 function adminNpcDespawn(idArg?: string): void {
     if (npcSuperadminDenied()) return;
     const id: number = Number(idArg);
