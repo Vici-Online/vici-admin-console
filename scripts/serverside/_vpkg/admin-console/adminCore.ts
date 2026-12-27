@@ -27,6 +27,10 @@ function onLoad(): void {
         granted_by TEXT NOT NULL,
         granted_at TEXT DEFAULT (datetime('now')),
         PRIMARY KEY (username, extension)
+    )`)).then(() => db.exec(`CREATE TABLE IF NOT EXISTS join_whitelist (
+        username TEXT PRIMARY KEY COLLATE NOCASE,
+        added_by TEXT NOT NULL,
+        added_at TEXT DEFAULT (datetime('now'))
     )`)).then(() => {
         console.log("[AdminCore] Admin tables ready.");
         // Tables from before levels existed have no level column. Add it once:
@@ -41,6 +45,12 @@ function onLoad(): void {
     }).then(() => db.query("SELECT DISTINCT username FROM admin_file_types")).then((rows: DbRow[]) => {
         // The engine forgets file-type access on restart; this table remembers it.
         for (const row of rows) adminApplyFileTypes(String(row.username));
+    }).then(() => db.query("SELECT username FROM join_whitelist")).then((rows: DbRow[]) => {
+        // access.whitelist is empty after a restart too.
+        for (const row of rows) access.whitelist.add(String(row.username));
+    }).catch((error: unknown) => {
+        // Nobody is added, so a closed game admits only its developers.
+        console.warn("[AdminCore] The saved whitelist could not be loaded: " + error);
     });
 
     // Game scripts that loaded before this one answer by registering again.
@@ -84,7 +94,7 @@ interface AdminCommand { name: string; usage: string; description: string; level
 const adminCommands: Record<string, AdminCommand> = {};
 const adminAliases: Record<string, string> = {};
 const adminCommandName = /^[a-z][a-z0-9_-]{0,31}$/;
-const adminBuiltins = ["help", "level", "npc", "staffblock"];
+const adminBuiltins = ["help", "level", "npc", "staffblock", "whitelist"];
 
 /** @trigger */
 function onAdminRegisterCommand(value: unknown): void {
@@ -133,6 +143,8 @@ function adminCommandEntries(level: number): AdminCommandEntry[] {
             "say :vani <file> [animation] [direction], then grab  -  Show a skeleton animation (any time)",
             "say :delete, then grab  -  Remove the block",
         ] });
+    if (level >= 4) entries.push({ name: "whitelist", usage: "/whitelist add <username> | remove <username> | list",
+        description: "Choose who can join while the game is closed", aliases: [] });
     if (level >= 5) entries.push({ name: "level", usage: "/level <username> <0-5>",
         description: "Set a game admin's level; 0 removes them", aliases: [] });
     for (const name of Object.keys(adminCommands).sort()) {
@@ -166,6 +178,41 @@ function adminSetLevel(issuer: string, issuerLevel: number, args: string, say: (
     adminChangeLevel(issuer, match[1], Number(match[2])).then(say);
 }
 
+// Who a closed game admits besides its developers. join_whitelist is the saved
+// copy of the engine's in-memory access.whitelist; the database is written first,
+// so a failed save changes nobody's access.
+function adminWhitelist(issuer: string, level: number, args: string, say: (text: string) => void): void {
+    if (level < 4) return say("/whitelist needs level 4.");
+    const match = /^(?:(list)|(add|remove)\s+(.+?))\s*$/.exec(args);
+    if (!match) return say("Usage: /whitelist add <username> | remove <username> | list");
+    const failed = (error: Error): void => say("That did not work: " + error.message);
+    if (match[1]) {
+        db.query("SELECT username FROM join_whitelist ORDER BY username").then((rows: DbRow[]) => {
+            if (rows.length === 0) return say("The whitelist is empty.");
+            for (const row of rows) say(String(row.username));
+        }).catch(failed);
+        return;
+    }
+    const adding = match[2] === "add", name = match[3];
+    if (adding && /^Player-[0-9a-f]{6}$/i.test(name)) return say("That is a guest. Guests cannot join a closed game; they need an account.");
+    if (!adminUsername.test(name)) return say("That is not a valid username.");
+    db.query("SELECT username FROM join_whitelist WHERE username = ?", name).then((rows: DbRow[]) => {
+        const saved = rows.length > 0;
+        if (adding) {
+            return db.run("INSERT OR IGNORE INTO join_whitelist (username, added_by) VALUES (?, ?)", name, issuer).then(() => {
+                access.whitelist.add(name);
+                say(saved ? name + " is already on the whitelist." : "Added " + name + " to the whitelist.");
+            });
+        }
+        if (!saved) return say(name + " is not on the whitelist.");
+        return db.run("DELETE FROM join_whitelist WHERE username = ?", name).then(() => {
+            access.whitelist.remove(name);
+            say("Removed " + name + " from the whitelist."
+                + (getServerPlayer(name) ? " They are playing now and can stay until they leave." : ""));
+        });
+    }).catch(failed);
+}
+
 function adminRunCommand(issuer: string, text: string, fromConsole: boolean): void {
     const match = /^\/([A-Za-z][A-Za-z0-9_-]*)\s*(.*)$/.exec(text.trim());
     if (!match) return;
@@ -179,6 +226,7 @@ function adminRunCommand(issuer: string, text: string, fromConsole: boolean): vo
         }
         if (typed === "level") return adminSetLevel(issuer, level, args, say);
         if (typed === "staffblock") return adminPlaceStaffBlock(issuer, level, say);
+        if (typed === "whitelist") return adminWhitelist(issuer, level, args, say);
         const command = adminCommands[adminAliases[typed] || typed];
         if (!command) return say("Unknown command /" + typed + ". Type /help in the admin console for the list.");
         if (level < command.level) {

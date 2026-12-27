@@ -48,7 +48,8 @@ Typing `/` in the chat box also suggests them as you type; Tab or a click fills
 in the name.
 Registered commands work from the console and from game chat.
 
-The console ships `/help`, `/level` (level 5), `/npc` (level 4) and `/staffblock` (level 3). A game adds
+The console ships `/help`, `/level` (level 5), `/npc` (level 4),
+`/whitelist` (level 4) and `/staffblock` (level 3). A game adds
 its own from a root script and keeps the logic:
 
 ```ts
@@ -75,6 +76,27 @@ The helper installs `onAdminCommandsRequested` and `onAdminCommand` on the
 calling script, so load order between your script and the console does not
 matter. A script that imports the helper will not load if this package is not
 installed.
+
+## Whitelist
+
+Who can join while the game is closed (the server's `whitelistEnabled` option),
+besides its developers, who are always admitted. Needs level 4.
+
+| Command | Effect |
+| --- | --- |
+| `/whitelist add <username>` | Saves the name and lets them in. |
+| `/whitelist remove <username>` | Deletes it. Someone already playing stays until they leave. |
+| `/whitelist list` | Shows the saved names. |
+
+Names ignore case. Guests (`Player-...`) have no account, so a closed game never
+admits them. With `whitelistEnabled` off, the list is saved but keeps nobody out.
+
+Names are stored in the `join_whitelist` table and added back to
+`access.whitelist` when the server starts, because the engine only keeps them
+until a restart. A listed player who joins in the moment before that is refused
+and can retry. Names a game script adds with `access.whitelist.add` are not
+saved here: `/whitelist list` does not show them and `/whitelist remove` does
+not remove them, so such a player can still join.
 
 ## Staff blocks
 
@@ -128,8 +150,8 @@ walking through NPCs.
 - The host game ships `ViciDefaults/rml/utilities.rcss` and
   `ViciDefaults/fonts/{VT323,SourceCodePro}-Regular.ttf` (every game made from
   ViciDefaultAssets does).
-- Tables `admin_users`, `admin_permissions` and `admin_file_types` in the server
-  db are owned by this package. Existing rows from a pre-package admin console are reused as-is.
+- Tables `admin_users`, `admin_permissions`, `admin_file_types` and
+  `join_whitelist` in the server db are owned by this package. Existing rows from a pre-package admin console are reused as-is.
 
 ## Migrating from the in-tree admin console
 

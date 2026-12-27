@@ -29,6 +29,7 @@ function world({ users = {}, configured = [] } = {}) {
             if (sql.startsWith('SELECT username, extension, mode FROM admin_file_types')) return types.slice();
             if (sql.startsWith('SELECT extension, mode FROM admin_file_types')) return types.filter(t => same(t.username, name));
             if (sql.startsWith('SELECT DISTINCT username FROM admin_file_types')) return [...new Set(types.map(t => t.username))].map(username => ({ username }));
+            if (sql === 'SELECT username FROM join_whitelist') return [];
             throw Error('unexpected query: ' + sql);
         },
         run: async (sql, ...args) => {
@@ -240,7 +241,7 @@ test('the command list a console gets matches its level', async () => {
     w.core.onAdminRegisterCommand({ name: 'heal', level: 3, usage: '/heal "username" 20' });
     const names = async who => { const out = await w.act(who, 'list'); w.core.onAdminCommandListRequest(who); await tick(); return JSON.parse(w.sent().at(-1)[2]).map(e => e.name); };
     assert.deepEqual(await names('low'), ['help', 'goto']);
-    assert.deepEqual(await names('top'), ['help', 'npc', 'staffblock', 'level', 'goto', 'heal']);
+    assert.deepEqual(await names('top'), ['help', 'npc', 'staffblock', 'whitelist', 'level', 'goto', 'heal']);
 });
 
 test('typing a slash suggests commands; Tab or a click completes the name', async () => {
