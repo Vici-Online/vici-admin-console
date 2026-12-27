@@ -1,6 +1,8 @@
 // Admin Console — Client Script
 // Equipped on admin players. Manages the admin console UI.
 
+const { escapeRml } = await import("shared/_vpkg/vici-fundamentals/text");
+
 let adminDoc: RmlDocument | null = null;
 let adminOpen: boolean = false;
 let isAdmin: boolean = false;
@@ -455,23 +457,6 @@ function handleNpcCommand(text: string): boolean {
         npcUsage();
     }
     return true;
-}
-
-// Braces and "[" too: RmlUi reads {{...}} as a data binding and [[key]] as a
-// translation, and an unpaired {{ or }} drops the whole innerRML string.
-function escapeRml(text: string): string {
-    let result: string = "";
-    for (let i: number = 0; i < text.length; i++) {
-        const ch: string = text.charAt(i);
-        if (ch === "<") result += "&lt;";
-        else if (ch === ">") result += "&gt;";
-        else if (ch === "&") result += "&amp;";
-        else if (ch === "{") result += "&#123;";
-        else if (ch === "}") result += "&#125;";
-        else if (ch === "[") result += "&#91;";
-        else result += ch;
-    }
-    return result;
 }
 
 function renderChatMessages(): void {

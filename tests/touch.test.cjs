@@ -1,12 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
 const vm = require('node:vm');
-const path = require('node:path');
-
-// Set ESBUILD_PATH to the esbuild executable, or put esbuild on PATH.
-const source = execFileSync(process.env.ESBUILD_PATH || 'esbuild', [
-    path.resolve(__dirname, '..', 'scripts/clientside/_vpkg/admin-console/adminPlayer.ts')], { encoding: 'utf8' });
+const source = require('./build.cjs')('scripts/clientside/_vpkg/admin-console/adminPlayer.ts');
 
 /** Run the client script against a minimal page. `device` is undefined for a client without the touch API. */
 async function client(device) {
@@ -27,7 +22,7 @@ async function client(device) {
             getElementById: id => parts[id] ??= element() };
     };
     const context = {
-        console: { log() {}, warn() {} }, triggerServer() {}, escapeRml: text => text,
+        console: { log() {}, warn() {} }, triggerServer() {},
         getScreenWidth: () => 800, getScreenHeight: () => 600, isKeyDown: () => false,
         getMouseX: () => mouse.x, getMouseY: () => mouse.y, isMouseButtonDown: () => mouse.down,
         rml: { loadDocument: async file => { const doc = document(file); loadedDocs.push(doc); return doc; }, releaseFocus() {} },

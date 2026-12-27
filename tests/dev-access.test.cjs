@@ -6,7 +6,7 @@ const path = require('node:path');
 
 // Set ESBUILD_PATH to the esbuild executable, or put esbuild on PATH.
 const esbuild = process.env.ESBUILD_PATH || 'esbuild';
-const source = require('./core-source.cjs');
+const source = require('./build.cjs')('scripts/serverside/_vpkg/admin-console/adminCore.ts');
 
 test('boot and first login preserve game role without granting development access', async () => {
     const calls = [];

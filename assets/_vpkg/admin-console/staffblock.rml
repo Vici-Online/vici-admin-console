@@ -4,6 +4,6 @@
         <link type="text/rcss" href="staffblock.rcss"/>
     </head>
     <body id="staffBlock">
-        <div id="staffBlockText"></div>
+        <div id="staffBlockText"><span id="staffBlockWords"></span></div>
     </body>
 </rml>

@@ -96,24 +96,6 @@ export function resolveStaffBlockFile(
     return { path: found[0] };
 }
 
-/** Decode base64 holding UTF-8 text, which is how the engine's `fs.readFile` returns a file. */
-export function decodeBase64Text(base64: string): string {
-    const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
-    let bits = 0, held = 0, encoded = "";
-    for (let i = 0; i < base64.length; i++) {
-        const value = alphabet.indexOf(base64.charAt(i));
-        if (value < 0) continue;
-        held = (held << 6) | value;
-        bits += 6;
-        if (bits >= 8) {
-            bits -= 8;
-            const byte = (held >> bits) & 255;
-            encoded += "%" + (byte < 16 ? "0" : "") + byte.toString(16);
-        }
-    }
-    try { return decodeURIComponent(encoded); } catch (error) { return ""; }
-}
-
 export interface VaniNames { animations: string[]; directions: string[] }
 
 /** The animation and direction names a skeleton file defines, or null if it is not one. */
@@ -154,15 +136,6 @@ export function chooseVaniPlayback(names: VaniNames, words: string[]): { animati
         animation: animation || first(["idle"], names.animations),
         direction: direction || first(["s", "south", "down"], names.directions),
     };
-}
-
-/** Where to put a block: 28 px ahead of a player facing `direction` (n, s, e, w or a diagonal such as ne). */
-export function staffBlockAhead(direction: string): [number, number] {
-    const known = /^[nsew]{1,2}$/.test(direction);
-    const dx = !known ? 0 : direction.indexOf("e") >= 0 ? 1 : direction.indexOf("w") >= 0 ? -1 : 0;
-    const dy = !known ? 1 : direction.indexOf("s") >= 0 ? 1 : direction.indexOf("n") >= 0 ? -1 : 0;
-    const reach = dx !== 0 && dy !== 0 ? 20 : 28;
-    return [dx * reach, dy * reach];
 }
 
 /** The pixel size of a PNG from the start of its base64 content, or null if it is not a PNG. */

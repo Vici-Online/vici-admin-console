@@ -1,13 +1,9 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { execFileSync } = require('node:child_process');
 const vm = require('node:vm');
-const path = require('node:path');
+const build = require('./build.cjs');
 
-// Set ESBUILD_PATH to the esbuild executable, or put esbuild on PATH.
-const esbuild = process.env.ESBUILD_PATH || 'esbuild';
-const build = file => execFileSync(esbuild, [path.resolve(__dirname, '..', file)], { encoding: 'utf8' });
-const coreSource = require('./core-source.cjs');
+const coreSource = build('scripts/serverside/_vpkg/admin-console/adminCore.ts');
 const clientSource = build('scripts/clientside/_vpkg/admin-console/adminPlayer.ts');
 // Objects made inside the vm have another realm's prototypes; compare their plain shape.
 const plain = value => JSON.parse(JSON.stringify(value));

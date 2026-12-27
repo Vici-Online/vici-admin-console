@@ -15,6 +15,11 @@ do not add it to `serverOptions.json`. The install loads it on the running
 server, so no restart is needed; admins already online get the console at their
 next login.
 
+From v2.0.0 it needs [vici-fundamentals](https://github.com/Vici-Online/vici-fundamentals),
+which the server installs along with it. That takes an engine with package
+dependencies (24 December 2026 or later). An older engine ignores the
+dependency, and the console does not load. Stay on v1.1.1 there.
+
 ## Admins, levels and file access
 
 An admin is anyone in the `admin_users` table (level 1 to 5) or listed in the

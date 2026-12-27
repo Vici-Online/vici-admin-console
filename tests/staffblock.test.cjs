@@ -63,8 +63,6 @@ test(':delete works for any admin of level 3, at any time', () => {
 
 test('a skeleton file is read for its animation and direction names', () => {
     const rig = { animations_arr: [{ name: 'walk' }, { name: 'idle' }], bones_per_direction_map: { west: [], east: [], s: [] } };
-    const b64 = Buffer.from(JSON.stringify(rig) + ' \u00e9', 'utf8').toString('base64');
-    assert.equal(rules.decodeBase64Text(b64), JSON.stringify(rig) + ' \u00e9');
     assert.deepEqual(plain(rules.readVaniNames(JSON.stringify(rig))), { animations: ['walk', 'idle'], directions: ['west', 'east', 's'] });
     assert.equal(rules.readVaniNames('not json'), null);
 });
@@ -84,15 +82,6 @@ test('animation and direction are exact names from the file, in either order, wi
     assert.equal(typeof pick(['west', 'east']).error, 'string');
 });
 
-test('a block is placed ahead of any facing, including diagonals', () => {
-    const ahead = d => plain(rules.staffBlockAhead(d));
-    assert.deepEqual(ahead('e'), [28, 0]);
-    assert.deepEqual(ahead('n'), [0, -28]);
-    assert.deepEqual(ahead('sw'), [-20, 20]);
-    assert.deepEqual(ahead('ne'), [20, -20]);
-    assert.deepEqual(ahead('sideways'), [0, 28]);
-});
-
 test('a file is found by full path or by name', () => {
     const tree = { '': ['a/', 'b/'], a: ['x.png', 'y.vani', 'deep/'], 'a/deep': ['z.png'], b: ['x.png'] };
     const listDir = dir => (tree[dir.replace(/^\/|\/$/g, '')] || []).map(name =>
@@ -108,7 +97,8 @@ test('a file is found by full path or by name', () => {
 });
 
 // The root script's side: /staffblock and what a grab does to a real block.
-const coreSource = require('./core-source.cjs');
+const build = require('./build.cjs');
+const coreSource = build('scripts/serverside/_vpkg/admin-console/adminCore.ts');
 const tick = async () => { for (let i = 0; i < 6; i++) await new Promise(resolve => setImmediate(resolve)); };
 
 function world(levels) {
@@ -306,16 +296,16 @@ test('an image block tells clients the image and its size', async () => {
 });
 
 // The block's client script draws the image as one still particle that follows the block.
-const clientSource = execFileSync(esbuild, [path.resolve(__dirname, '..', 'scripts/npcclient/_vpkg/admin-console/staffblock.ts')], { encoding: 'utf8' });
+const clientSource = build('scripts/npcclient/_vpkg/admin-console/staffblock.ts');
 
 test('the client shows an image as a still particle, replaces it, renews it and removes it', async () => {
     const spawned = [];
-    const element = () => ({ innerRML: '', offsetWidth: 100, offsetHeight: 18, setProperty() {}, setAttribute() {} });
-    const text = element();
+    const element = () => ({ innerRML: '', offsetWidth: 100, offsetHeight: 18, style: {}, setProperty(name, value) { this.style[name] = value; }, setAttribute() {} });
+    const box = element(), words = element();
     const context = vm.createContext({
         console, Map,
-        rml: { loadDocument: async () => ({ show() {}, close() {}, getElementById: id => id === 'staffBlockText' ? text : null }) },
-        worldToScreen: (x, y) => ({ x, y }), getScreenWidth: () => 800, getScreenHeight: () => 600,
+        rml: { loadDocument: async () => ({ show() {}, close() {}, getElementById: id => ({ staffBlockText: box, staffBlockWords: words })[id] ?? null }) },
+        worldToScreen: (x, y) => ({ x, y }), time: { dt: 1 },
         particles: { spawn: def => { const e = { def, alive: true, kill() { this.alive = false; } }; spawned.push(e); return e; } },
     });
     vm.runInContext(clientSource, context);
@@ -331,7 +321,8 @@ test('the client shows an image as a still particle, replaces it, renews it and 
     assert.equal(spawned.length, 1);
     const def = plain(spawned[0].def);
     assert.deepEqual([def.texture, def.size, def.sizeY, def.count, def.alpha, def.alphaEnd, def.follow.npc], ['art/pic.png', 48, 20, 1, 1, 1, 7]);
-    assert.equal(text.innerRML, '<span>a&#60;b &#125;&#125; &#91;&#91;key]]</span>');
+    assert.equal(words.innerRML, 'a&lt;b &#125;&#125; &#91;&#91;key]]');
+    assert.deepEqual(box.style, { left: '50px', top: '62px', visibility: 'visible' });
 
     spawned[0].alive = false;                 // the particle's life ran out
     context.onUpdate(npc);
