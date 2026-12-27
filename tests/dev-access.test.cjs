@@ -12,7 +12,7 @@ test('boot and first login preserve game role without granting development acces
     const calls = [];
     const db = {
         exec: async () => {},
-        query: async sql => sql.includes('COUNT(*)') ? [{ cnt: 0 }] : sql.includes('pragma_table_info') ? [{ name: 'level' }] : sql.includes('admin_file_types') ? [] : [{ username: 'legacy', permission: 'files:rw:/' }],
+        query: async sql => sql.includes('COUNT(*)') ? [{ cnt: 0 }] : sql.includes('pragma_table_info') ? [{ name: 'level' }] : sql.includes('admin_file_types') || sql.includes('join_whitelist') ? [] : [{ username: 'legacy', permission: 'files:rw:/' }],
         run: async (...args) => { calls.push(args); },
     };
     const context = { db, dev: { admins: { has: () => false, listConfigured: () => [] }, permissions: { grantUser: (...args) => calls.push(args) } }, console, notifyServer: () => {} };
