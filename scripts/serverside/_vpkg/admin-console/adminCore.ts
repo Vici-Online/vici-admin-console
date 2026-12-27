@@ -194,7 +194,7 @@ function adminWhitelist(issuer: string, level: number, args: string, say: (text:
         return;
     }
     const adding = match[2] === "add", name = match[3];
-    if (adding && /^Player-[0-9a-f]+$/i.test(name)) return say("That is a guest. Guests cannot join a closed game; they need an account.");
+    if (adding && /^Player-[0-9a-f]{6}$/i.test(name)) return say("That is a guest. Guests cannot join a closed game; they need an account.");
     if (!adminUsername.test(name)) return say("That is not a valid username.");
     db.query("SELECT username FROM join_whitelist WHERE username = ?", name).then((rows: DbRow[]) => {
         const saved = rows.length > 0;

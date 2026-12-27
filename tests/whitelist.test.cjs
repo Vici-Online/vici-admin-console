@@ -112,6 +112,13 @@ test('bad names are refused', async () => {
     assert.deepEqual([w.rows, w.allowed()], [[], []]);
 });
 
+test('only the engine\'s six hex digits make a guest handle', async () => {
+    const w = world();
+    for (const guest of ['Player-1A2B3C', 'player-abcdef']) assert.match(await w.say('gm', '/whitelist add ' + guest), /^That is a guest\./, guest);
+    for (const name of ['Player-decade12', 'Player-abc']) assert.equal(await w.say('gm', '/whitelist add ' + name), 'Added ' + name + ' to the whitelist.');
+    assert.deepEqual(w.allowed(), ['Player-decade12', 'Player-abc']);
+});
+
 test('a failed save does not let them in, or out', async () => {
     const w = world();
     await w.say('gm', '/whitelist add bob');
