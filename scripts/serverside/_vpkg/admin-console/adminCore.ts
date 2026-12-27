@@ -48,6 +48,9 @@ function onLoad(): void {
     }).then(() => db.query("SELECT username FROM join_whitelist")).then((rows: DbRow[]) => {
         // access.whitelist is empty after a restart too.
         for (const row of rows) access.whitelist.add(String(row.username));
+    }).catch((error: unknown) => {
+        // Nobody is added, so a closed game admits only its developers.
+        console.warn("[AdminCore] The saved whitelist could not be loaded: " + error);
     });
 
     // Game scripts that loaded before this one answer by registering again.

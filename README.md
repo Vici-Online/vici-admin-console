@@ -95,7 +95,8 @@ Names are stored in the `join_whitelist` table and added back to
 `access.whitelist` when the server starts, because the engine only keeps them
 until a restart. A listed player who joins in the moment before that is refused
 and can retry. Names a game script adds with `access.whitelist.add` are not
-saved here and `/whitelist list` does not show them.
+saved here: `/whitelist list` does not show them and `/whitelist remove` does
+not remove them, so such a player can still join.
 
 ## Staff blocks
 

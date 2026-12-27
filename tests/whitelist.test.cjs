@@ -12,15 +12,18 @@ const same = (a, b) => a.toLowerCase() === b.toLowerCase();
 // access.whitelist, both ignoring case as the real ones do.
 function world({ levels = { gm: 4 }, saved = [], online = [] } = {}) {
     const rows = saved.map(username => ({ username, added_by: 'gm' }));
-    const allowed = new Map(), lines = [], tables = [];
-    const state = { broken: false };
+    const allowed = new Map(), lines = [], tables = [], warnings = [];
+    const state = { broken: false, unreadable: false };
     const db = {
         exec: async sql => { tables.push(sql); },
         query: async (sql, ...args) => {
             if (sql.includes('pragma_table_info')) return [{ name: 'level' }];
             if (sql.includes('admin_file_types')) return [];
             if (sql.startsWith('SELECT level FROM admin_users')) return levels[args[0]] ? [{ level: levels[args[0]] }] : [];
-            if (sql === 'SELECT username FROM join_whitelist') return rows.slice();
+            if (sql === 'SELECT username FROM join_whitelist') {
+                if (state.unreadable) throw Error('disk full');
+                return rows.slice();
+            }
             if (sql === 'SELECT username FROM join_whitelist WHERE username = ?') return rows.filter(r => same(r.username, args[0]));
             if (sql === 'SELECT username FROM join_whitelist ORDER BY username') return rows.slice().sort((a, b) => a.username.toLowerCase().localeCompare(b.username.toLowerCase()));
             throw Error('unexpected query: ' + sql);
@@ -39,13 +42,13 @@ function world({ levels = { gm: 4 }, saved = [], online = [] } = {}) {
         remove: name => { allowed.delete(name.toLowerCase()); },
         list: () => [...allowed.values()],
     } };
-    const core = vm.createContext({ console: { log() {}, warn() {} }, db, access, notifyServer() {},
+    const core = vm.createContext({ console: { log() {}, warn: (...args) => warnings.push(args.join(' ')) }, db, access, notifyServer() {},
         dev: { admins: { listConfigured: () => [] } },
         getServerPlayer: name => name in levels || online.some(o => same(o, name))
             ? { triggerClient: (script, fn, text) => lines.push(text) } : null });
     vm.runInContext(coreSource, core);
     const say = async (who, text) => { lines.length = 0; core.onAdminConsoleCommand(who, text); await tick(); return lines.join('\n'); };
-    return { core, rows, lines, tables, state, say, allowed: () => plain(access.whitelist.list()) };
+    return { core, rows, lines, tables, warnings, state, say, allowed: () => plain(access.whitelist.list()) };
 }
 
 test('the saved whitelist is replayed at startup', async () => {
@@ -54,6 +57,16 @@ test('the saved whitelist is replayed at startup', async () => {
     await tick();
     assert.deepEqual(w.allowed(), ['Bob', 'ann']);
     assert.ok(w.tables.some(sql => /CREATE TABLE IF NOT EXISTS join_whitelist[\s\S]*username TEXT PRIMARY KEY COLLATE NOCASE/.test(sql)));
+});
+
+test('a replay that fails adds nobody and says so', async () => {
+    const w = world({ saved: ['bob'] });
+    w.state.unreadable = true;
+    w.core.onLoad();
+    await tick();
+    assert.deepEqual(w.allowed(), []);
+    assert.equal(w.warnings.length, 1);
+    assert.match(w.warnings[0], /^\[AdminCore\].*saved whitelist could not be loaded.*disk full/);
 });
 
 test('add saves the name and lets them in', async () => {
@@ -115,4 +128,9 @@ test('help lists it from level 4, and a game cannot take the name', async () => 
     assert.match(await w.say('gm', '/help'), /^\/whitelist add <username> \| remove <username> \| list {2}- /m);
     assert.doesNotMatch(await w.say('gm', '/help'), /evil/);
     assert.doesNotMatch(await w.say('mid', '/help'), /\/whitelist/);
+    w.lines.length = 0;
+    w.core.onAdminCommandListRequest('gm');
+    await tick();
+    assert.deepEqual(JSON.parse(w.lines[0]).find(entry => entry.name === 'wl').aliases, []);
+    assert.equal(await w.say('gm', '/whitelist list'), 'The whitelist is empty.');
 });
