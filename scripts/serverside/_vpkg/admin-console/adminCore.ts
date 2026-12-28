@@ -33,6 +33,10 @@ function onLoad(): void {
         added_at TEXT DEFAULT (datetime('now'))
     )`)).then(() => {
         console.log("[AdminCore] Admin tables ready.");
+        // Or somebody inherits the console once the last name leaves devAdmins.
+        if (dev.admins.listConfigured().length > 0)
+            return db.run("INSERT OR IGNORE INTO admin_users (username, created_by) VALUES ('(nobody)', 'system')");
+    }).then(() => {
         // Tables from before levels existed have no level column. Add it once:
         // admins who held the old game role start at 5, everyone else at 1.
         return db.query("SELECT name FROM pragma_table_info('admin_users') WHERE name = 'level'");
@@ -411,19 +415,25 @@ function adminApplyFileTypes(username: string): Promise<void> {
 // On a server that never had an admin, the first player to log in becomes one. So
 // that nobody inherits the console, a row that is nobody stays when an admin goes. It
 // is there before the admin's own row goes, and it does not ask who else is an admin:
-// they may be about to go as well.
+// they may be about to go as well. Where devAdmins are configured, onLoad writes it.
 function adminKeepClosed(username: string): Promise<unknown> {
     return db.run("INSERT OR IGNORE INTO admin_users (username, created_by) SELECT '(nobody)', 'system' " +
-        "WHERE ? OR EXISTS (SELECT 1 FROM admin_users WHERE username = ? COLLATE NOCASE)", Number(isConfiguredAdmin(username)), username);
+        "WHERE EXISTS (SELECT 1 FROM admin_users WHERE username = ? COLLATE NOCASE)", username);
 }
 
-function adminRemovePerson(username: string): Promise<void> {
-    dev.permissions.revokeUser(username);
-    dev.admins.clearRuntime(username);
-    return db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE", username)
-        .then(() => adminKeepClosed(username))
-        .then(() => db.run("DELETE FROM admin_users WHERE username = ? COLLATE NOCASE", username))
-        .then(() => undefined);
+async function adminRemovePerson(username: string): Promise<void> {
+    const takeFileAccess = async (): Promise<void> => {
+        await db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE", username);
+        dev.admins.clearRuntime(username);
+        dev.permissions.revokeUser(username);
+    };
+    // Nobody sees the access of somebody who is not in the list. So it goes before
+    // they do, in case that fails, and once more after them: another admin may have
+    // given them some in between.
+    await takeFileAccess();
+    await adminKeepClosed(username);
+    await db.run("DELETE FROM admin_users WHERE username = ? COLLATE NOCASE", username);
+    await takeFileAccess();
 }
 
 // The server calls this when a player has deleted their account; what is kept about
@@ -548,7 +558,7 @@ function onAdminPermsAction(issuer: unknown, action: unknown, a: unknown, b: unk
             if (!adminExtension.test(extension) || !mode) return done("A file type looks like .vani");
             return withPerson(a, (name: string) =>
                 db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE AND extension = ?", name, extension)
-                    // Not if their account has been deleted since we looked.
+                    // Not if they have been removed, or deleted their account, since we looked.
                     .then(() => db.run("INSERT INTO admin_file_types (username, extension, mode, granted_by) SELECT ?, ?, ?, ? " +
                         "WHERE EXISTS (SELECT 1 FROM admin_users WHERE username = ? COLLATE NOCASE)", name, extension, mode, issuer, name))
                     .then(() => adminApplyFileTypes(name))

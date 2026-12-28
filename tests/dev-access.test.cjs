@@ -203,6 +203,21 @@ test('configured devAdmins are level 5; runtime developers must be told they can
     assert.equal(broadcasts.length, 1);
 });
 
+test('a guest who still has the script of an older version has no level', async () => {
+    const { context, messages } = equipped();
+    const broadcasts = [];
+    context.notifyServer = (...args) => broadcasts.push(args);
+    context.db.query = async () => [{ level: 5 }];
+    context.player.username = 'Player-ab12cd';
+    context.onLoad(context.player);
+    context.adminSendChat('hello');
+    await tick();
+    assert.equal(messages.some(message => message[0] === 'adminInit'), false);
+    assert.equal(broadcasts.length, 0);
+    context.adminNpcCount();
+    assert.equal(messages.at(-1)[0], 'adminNpcDenied');
+});
+
 test('the console opens from level 1, /npc needs level 4, and the Permissions tab only forwards', async () => {
     const { context, messages } = equipped();
     const hooks = [];

@@ -17,8 +17,8 @@ class Names extends Map {
     delete(name) { return super.delete(name.toLowerCase()); }
 }
 
-async function game({ configured = [], before = () => {}, loaded = true } = {}) {
-    const file = new DatabaseSync(':memory:');  // with foreign keys, as on a server
+// Give `file` of another game to start the same one again.
+async function game({ configured = [], before = () => {}, loaded = true, file = new DatabaseSync(':memory:') } = {}) {
     before(file);
     const db = {
         exec: async sql => { file.exec(sql); },
@@ -36,7 +36,7 @@ async function game({ configured = [], before = () => {}, loaded = true } = {}) 
         permissions: {
             listUser: name => folders.get(name) || [],
             addEntry: (name, entry) => { folders.set(name, [...(folders.get(name) || []), entry]); },
-            removeEntry: () => {},
+            removeEntry: (name, { path, mode }) => { folders.set(name, (folders.get(name) || []).filter(entry => entry.path !== path || entry.mode !== mode)); },
             revokeUser: name => { folders.delete(name); },
         },
     };
@@ -423,11 +423,23 @@ test('two admins who remove each other at the same time leave the console to nob
     });
 });
 
-test('nobody inherits from a configured admin either, when their name leaves the configuration', async () => {
-    const world = await game({ configured: ['Owner'] });
-    await world.context.onPlayerDeleted('id-of-owner', 'owner');
-    world.configured.length = 0;
-    await nobodyInherits(world);
+test('nobody inherits from the configuration either, when the last name leaves it', async () => {
+    const { file, login, people } = await game({ configured: ['Owner'] });
+    assert.deepEqual(await login('Bob'), []);
+    assert.deepEqual(await login('owner'), [CONSOLE]);
+    assert.deepEqual(await people('owner'), ['Owner']);
+    await nobodyInherits(await game({ file }));
+});
+
+test('who logs in while a server with configured admins starts does not become one', async () => {
+    await inEveryOrder(async ({ context, db, login }) => {
+        const { exec } = db;
+        db.exec = async sql => db.run(sql);  // to be interleaved as well
+        return [async () => context.onLoad(), async () => {
+            await exec('CREATE TABLE IF NOT EXISTS admin_users (username TEXT PRIMARY KEY, created_by TEXT NOT NULL, level INTEGER NOT NULL DEFAULT 1)');
+            assert.deepEqual(await login('Mallory'), []);
+        }];
+    }, { options: { configured: ['Owner'], loaded: false }, end: ({ names }, order) => assert.deepEqual(names(), ['(nobody)'], order) });
 });
 
 test('the row that keeps the console closed shows nowhere, stays, and is nobody', async () => {
@@ -460,4 +472,63 @@ test('the row that keeps the console closed shows nowhere, stays, and is nobody'
     const fresh = await game();
     assert.deepEqual(await fresh.login('(nobody)'), []);
     assert.deepEqual(fresh.names(), []);
+});
+
+// --- Two commands on one person ---
+
+// What somebody can open. Whoever is not in the list must not have any of it, or no
+// admin would ever see it; and what the server has in memory is what is saved.
+function agrees({ db, file, folders, names, runtime }, order) {
+    const saved = file.prepare('SELECT extension, mode FROM admin_file_types WHERE username = ? COLLATE NOCASE ORDER BY extension').all('Alice').map(row => ({ ...row }));
+    const held = JSON.parse(JSON.stringify(runtime.get('Alice')?.rules || [])).sort((a, b) => a.extension < b.extension ? -1 : 1);
+    assert.deepEqual(held, saved, `memory and table differ ${order}`);
+    if (!names().some(name => name.toLowerCase() === 'alice'))
+        assert.deepEqual([saved, folders.get('Alice') || []], [[], []], `not in the list, but has access ${order}`);
+}
+const COMMANDS = [['add'], ['level', 3], ['remove'], ['addFolder', '/scripts/', 'rw'], ['removeFolder', '/old/', 'rw'],
+    ['addType', '.ts', 'rw'], ['addType', '.vani', 'read'], ['removeType', '.vani']];
+const aliceHasFiles = async world => {
+    await admin(world, 'Alice', 1);
+    await world.act('Boss', 'addFolder', 'Alice', '/old/', 'rw');
+    await world.act('Boss', 'addType', 'Alice', '.vani', 'rw');
+};
+
+for (const there of [true, false]) {
+    test(`any two commands at the same time agree in the end, on somebody who is ${there ? '' : 'not '}an admin`, async () => {
+        for (const [i, first] of COMMANDS.entries()) for (const second of COMMANDS.slice(i)) {
+            await inEveryOrder(async world => {
+                for (const name of ['Boss', 'Vice']) { await admin(world, name); world.enter(name); }
+                if (there) await aliceHasFiles(world);
+                return [['Boss', first], ['Vice', second]].map(([issuer, [what, ...args]]) =>
+                    async () => world.context.onAdminPermsAction(issuer, what, 'Alice', ...args));
+            }, {
+                on: /^(?!SELECT level).* admin_(users|file_types) (WHERE username|\()/s,
+                end: (world, order) => agrees(world, `after ${first} and ${second} ${order}`),
+            });
+        }
+    });
+}
+
+test('a removal that fails anywhere leaves nobody with access who is not in the list', async () => {
+    let failures = 0;
+    for (let failAt = 0; ; ++failAt) {
+        const world = await game();
+        await admin(world, 'Boss');
+        await world.login('Boss');
+        await aliceHasFiles(world);
+        const { run } = world.db, { revokeUser } = world.dev.permissions;
+        let calls = 0;
+        const locked = work => (...args) => { if (calls++ === failAt) throw Error('database is locked'); return work(...args); };
+        world.db.run = async (...args) => locked(run)(...args);
+        world.dev.permissions.revokeUser = locked(revokeUser);
+        const said = await world.status('Boss', 'remove', 'Alice');
+        if (calls <= failAt) break;
+        ++failures;
+        assert.match(said, /did not work: database is locked/);
+        const listed = (await world.people('Boss')).includes('Alice');
+        assert.ok(listed || !/alice/i.test(world.everything()), `not in the list, but has access after a failure at ${failAt}`);
+        assert.match(await world.status('Boss', 'remove', 'Alice'), /was removed/);
+        assert.doesNotMatch(world.everything(), /alice/i);
+    }
+    assert.ok(failures >= 4, `${failures} failures`);
 });
