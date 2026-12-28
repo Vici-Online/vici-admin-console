@@ -37,6 +37,7 @@ function world({ users = {}, configured = [] } = {}) {
             if (sql.startsWith('DELETE FROM admin_file_types') && sql.includes('AND extension')) drop(t => !(same(t.username, args[0]) && t.extension === args[1]));
             else if (sql.startsWith('DELETE FROM admin_file_types')) drop(t => !same(t.username, args[0]));
             else if (sql.startsWith('DELETE FROM admin_users')) { if (key(args[0])) delete users[key(args[0])]; }
+            else if (sql.startsWith("INSERT OR IGNORE INTO admin_users (username, created_by) SELECT '(nobody)'")) {} // see accounts.test.cjs
             else if (sql.startsWith('UPDATE admin_users SET level')) users[key(args[1])] = args[0];
             else if (sql.startsWith('INSERT INTO admin_users')) users[args[0]] = args[2];
             else if (sql.startsWith('INSERT INTO admin_file_types')) types.push({ username: args[0], extension: args[1], mode: args[2] });
