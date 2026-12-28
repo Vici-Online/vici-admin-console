@@ -33,10 +33,6 @@ function onLoad(): void {
         added_at TEXT DEFAULT (datetime('now'))
     )`)).then(() => {
         console.log("[AdminCore] Admin tables ready.");
-        // Or somebody inherits the console once the last name leaves devAdmins.
-        if (dev.admins.listConfigured().length > 0)
-            return db.run("INSERT OR IGNORE INTO admin_users (username, created_by) VALUES ('(nobody)', 'system')");
-    }).then(() => {
         // Tables from before levels existed have no level column. Add it once:
         // admins who held the old game role start at 5, everyone else at 1.
         return db.query("SELECT name FROM pragma_table_info('admin_users') WHERE name = 'level'");
@@ -55,6 +51,13 @@ function onLoad(): void {
     }).catch((error: unknown) => {
         // Nobody is added, so a closed game admits only its developers.
         console.warn("[AdminCore] The saved whitelist could not be loaded: " + error);
+    }).then(() => {
+        // Or somebody inherits the console once the last name leaves devAdmins. After
+        // the rest, so that a locked database does not keep the whitelist from loading.
+        if (dev.admins.listConfigured().length > 0)
+            return db.run("INSERT OR IGNORE INTO admin_users (username, created_by) VALUES ('(nobody)', 'system')");
+    }).catch((error: unknown) => {
+        console.warn("[AdminCore] The console is not kept closed yet. Leave devAdmins as it is until a start without this line: " + error);
     });
 
     // Game scripts that loaded before this one answer by registering again.

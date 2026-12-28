@@ -431,6 +431,29 @@ test('nobody inherits from the configuration either, when the last name leaves i
     await nobodyInherits(await game({ file }));
 });
 
+test('at the start, the row and the lists that are read back do not depend on each other', async () => {
+    const { file } = await game();
+    file.exec("INSERT INTO join_whitelist (username, added_by) VALUES ('Bob', 'x')");
+    file.exec("INSERT INTO admin_file_types (username, extension, mode, granted_by) VALUES ('Bob', '.vani', 'rw', 'x')");
+    for (const [locked, warning] of [["VALUES ('(nobody)'", /^\[AdminCore\] .*devAdmins.*locked/], ['FROM join_whitelist', /whitelist could not be loaded.*locked/]]) {
+        const world = await game({ file, configured: ['Owner'], loaded: false });
+        const warnings = [];
+        world.context.console.warn = line => warnings.push(line);
+        for (const kind of ['run', 'query']) {
+            const work = world.db[kind];
+            world.db[kind] = async (sql, ...params) => { if (sql.includes(locked)) throw 'database is locked'; return work(sql, ...params); };
+        }
+        world.context.onLoad();
+        await settled(12);
+        const rowIsLocked = locked.startsWith('VALUES');
+        assert.deepEqual([...world.runtime.keys()], ['bob'], locked);
+        assert.deepEqual([...world.whitelist.keys()], rowIsLocked ? ['bob'] : [], locked);
+        assert.equal(world.names().includes('(nobody)'), !rowIsLocked, locked);
+        assert.equal(warnings.length, 1, String(warnings));
+        assert.match(warnings[0], warning);
+    }
+});
+
 test('who logs in while a server with configured admins starts does not become one', async () => {
     await inEveryOrder(async ({ context, db, login }) => {
         const { exec } = db;
