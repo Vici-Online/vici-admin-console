@@ -31,8 +31,13 @@ at all: not in the table, no console, no access.
   as `.vani` (everywhere on the server), each as read only or read + write.
 - **Removing a person** deletes their level and every file rule.
 - Developers added at runtime with `dev.admins.add` get no level from that.
-- On a server with no admins and no configured `devAdmins`, the first player to
-  log in becomes level 5.
+- On a server that never had an admin, neither here nor in `devAdmins`, the first
+  player with an account to log in becomes level 5.
+- Guests (`Player-...`) are never admins, because two guests can have the same
+  name. If an older version made one an admin, that row gives them nothing, but it
+  still counts: nobody else becomes the first admin. Remove it in the Permissions
+  tab. If no other admin is left to do that, add yourself to `devAdmins` and
+  restart the server.
 
 Folder rules are stored by the engine. File-type rules are stored in this
 package's `admin_file_types` table and re-applied when the server starts,
@@ -40,6 +45,21 @@ because the engine only keeps them until a restart. Nothing else should call
 `dev.admins.setRuntime`: each call replaces that person's whole set.
 
 `/level <username> <0-5>` does the same as the level buttons (0 removes).
+
+### When a player deletes their account
+
+The server then calls `onPlayerDeleted`, on engines that have it, and the console
+removes the player's name from everything it keeps: level, file rules, whitelist,
+and who gave a level or a rule to somebody else. Staff blocks they placed stay, without
+the name.
+
+If that was the last admin, nobody inherits the console. The same holds when an
+admin is removed, and when the last name leaves `devAdmins`. To name a new one, add
+them to `devAdmins` in `serverOptions.json` and restart the server. `devAdmins` is
+yours to edit: if the name of a deleted account is there, take it out by hand.
+
+In the database, a row `(nobody)` in `admin_users` keeps the console closed.
+Leave it there: without any row, the next player to log in would become level 5.
 
 ## Commands
 

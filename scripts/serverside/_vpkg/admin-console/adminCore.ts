@@ -51,6 +51,13 @@ function onLoad(): void {
     }).catch((error: unknown) => {
         // Nobody is added, so a closed game admits only its developers.
         console.warn("[AdminCore] The saved whitelist could not be loaded: " + error);
+    }).then(() => {
+        // Or somebody inherits the console once the last name leaves devAdmins. After
+        // the rest, so that a locked database does not keep the whitelist from loading.
+        if (dev.admins.listConfigured().length > 0)
+            return db.run("INSERT OR IGNORE INTO admin_users (username, created_by) VALUES ('(nobody)', 'system')");
+    }).catch((error: unknown) => {
+        console.warn("[AdminCore] The console is not kept closed yet. Leave devAdmins as it is until a start without this line: " + error);
     });
 
     // Game scripts that loaded before this one answer by registering again.
@@ -62,12 +69,23 @@ function onLoad(): void {
 // the server's devAdmins configuration are always level 5. Developers added at
 // runtime (dev.admins.add) get no level from that: only the table gives one.
 
+// Rights go by name, and these names are nobody's own. A guest goes by "Player-" and
+// six characters of their id (only "Player-" before they sign in), and another guest
+// can have the same. "(nobody)" is the row that adminKeepClosed leaves behind.
+const adminGuest = /^Player-([0-9a-f]{6})?$/i;
+const adminNobody = /^\(nobody\)$/i;
+
+function adminWithoutRights(username: string): boolean {
+    return adminGuest.test(username) || adminNobody.test(username);
+}
+
 function isConfiguredAdmin(username: string): boolean {
     const wanted = username.toLowerCase();
     return dev.admins.listConfigured().some((name: string) => name.toLowerCase() === wanted);
 }
 
 function adminLevel(username: string): Promise<number> {
+    if (adminWithoutRights(username)) return Promise.resolve(0);
     if (isConfiguredAdmin(username)) return Promise.resolve(5);
     return db.query("SELECT level FROM admin_users WHERE username = ? COLLATE NOCASE", username)
         .then((rows: DbRow[]) => {
@@ -194,7 +212,7 @@ function adminWhitelist(issuer: string, level: number, args: string, say: (text:
         return;
     }
     const adding = match[2] === "add", name = match[3];
-    if (adding && /^Player-[0-9a-f]{6}$/i.test(name)) return say("That is a guest. Guests cannot join a closed game; they need an account.");
+    if (adding && adminGuest.test(name)) return say("That is a guest. Guests cannot join a closed game; they need an account.");
     if (!adminUsername.test(name)) return say("That is not a valid username.");
     db.query("SELECT username FROM join_whitelist WHERE username = ?", name).then((rows: DbRow[]) => {
         const saved = rows.length > 0;
@@ -377,7 +395,8 @@ function onPlayerChatsCommand(username: unknown, value: unknown): void {
 // next restart; this script is the only thing that should call
 // dev.admins.setRuntime, since each call replaces that person's whole set.
 
-const adminUsername = /^[^\s"'<>&]{1,64}$/;
+const adminUsername = /^(?!\(nobody\)$)[^\s"'<>&]{1,64}$/i;
+const ADMIN_GUEST_REFUSED = "That is a guest. Guests cannot be admins; they need an account.";
 const adminExtension = /^\.[a-z0-9]{1,12}$/;
 
 function adminValidPath(path: unknown): path is string {
@@ -396,12 +415,51 @@ function adminApplyFileTypes(username: string): Promise<void> {
         });
 }
 
-function adminRemovePerson(username: string): Promise<void> {
-    dev.permissions.revokeUser(username);
+// On a server that never had an admin, the first player to log in becomes one. So
+// that nobody inherits the console, a row that is nobody stays when an admin goes. It
+// is there before the admin's own row goes, and it does not ask who else is an admin:
+// they may be about to go as well. Where devAdmins are configured, onLoad writes it.
+function adminKeepClosed(username: string): Promise<unknown> {
+    return db.run("INSERT OR IGNORE INTO admin_users (username, created_by) SELECT '(nobody)', 'system' " +
+        "WHERE EXISTS (SELECT 1 FROM admin_users WHERE username = ? COLLATE NOCASE)", username);
+}
+
+async function adminRemovePerson(username: string): Promise<void> {
+    const takeFileAccess = async (): Promise<void> => {
+        await db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE", username);
+        dev.admins.clearRuntime(username);
+        dev.permissions.revokeUser(username);
+    };
+    // Nobody sees the access of somebody who is not in the list. So it goes before
+    // they do, in case that fails, and once more after them: another admin may have
+    // given them some in between.
+    await takeFileAccess();
+    await adminKeepClosed(username);
+    await db.run("DELETE FROM admin_users WHERE username = ? COLLATE NOCASE", username);
+    await takeFileAccess();
+}
+
+// The server calls this when a player has deleted their account; what is kept about
+// them goes by name. It may call it twice, and for several players at the same time.
+// What was waiting for the database can still write in between, so the rows go
+// first, and then what is kept in memory. Staff blocks stay, without the name.
+async function onPlayerDeleted(playerId: string, username: string): Promise<void> {
+    await adminKeepClosed(username);
+    for (const [table, by] of [["admin_users", "created_by"], ["admin_permissions", "granted_by"],
+        ["admin_file_types", "granted_by"], ["join_whitelist", "added_by"]]) {
+        await db.run("DELETE FROM " + table + " WHERE username = ? COLLATE NOCASE", username);
+        await db.run("UPDATE " + table + " SET " + by + " = '(nobody)' WHERE " + by + " = ? COLLATE NOCASE", username);
+    }
+    const key = username.toLowerCase();
+    access.whitelist.remove(username);
     dev.admins.clearRuntime(username);
-    return db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE", username)
-        .then(() => db.run("DELETE FROM admin_users WHERE username = ? COLLATE NOCASE", username))
-        .then(() => undefined);
+    delete staffBlockSaid[key];
+    for (const { id } of getNpcs()) {
+        const block = getNpc(id);
+        if (block && block.serverOnly.staffBlock === true && String(block.serverOnly.placer).toLowerCase() === key) block.serverOnly.placer = "(nobody)";
+    }
+    // Last, because it throws while the database is locked.
+    dev.permissions.revokeUser(username);
 }
 
 // Shared by /level and the Permissions tab. Resolves to the line to show.
@@ -410,6 +468,7 @@ function adminChangeLevel(issuer: string, target: string, level: number): Promis
     if (!Number.isInteger(level) || level < 0 || level > 5) return Promise.resolve("A level is a number from 0 to 5.");
     if (isConfiguredAdmin(target)) return Promise.resolve(target + " is level 5 from the server configuration and cannot be changed here.");
     if (target.toLowerCase() === issuer.toLowerCase()) return Promise.resolve("You cannot change your own level.");
+    if (level > 0 && adminGuest.test(target)) return Promise.resolve(ADMIN_GUEST_REFUSED);
     if (level === 0) return adminRemovePerson(target).then(() => target + " was removed and has no access.");
     return db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", target).then((rows: DbRow[]) => {
         const write = rows.length > 0
@@ -426,7 +485,7 @@ function adminPeople(): Promise<object[]> {
                 ({ username: name, level: 5, fixed: true, folders: [], types: [] }));
             for (const user of users) {
                 const name = String(user.username);
-                if (isConfiguredAdmin(name)) continue;
+                if (isConfiguredAdmin(name) || adminNobody.test(name)) continue;
                 const level = Number(user.level);
                 people.push({
                     username: name, level: Number.isInteger(level) && level >= 1 && level <= 5 ? level : 1, fixed: false,
@@ -472,6 +531,7 @@ function onAdminPermsAction(issuer: unknown, action: unknown, a: unknown, b: unk
         }
         if (action === "add") {
             if (typeof a !== "string" || !adminUsername.test(a)) return done("That is not a valid username.");
+            if (adminGuest.test(a)) return done(ADMIN_GUEST_REFUSED);
             return db.query("SELECT username FROM admin_users WHERE username = ? COLLATE NOCASE", a).then((rows: DbRow[]) =>
                 rows.length > 0 || isConfiguredAdmin(a) ? a + " is already an admin."
                     : adminChangeLevel(issuer, a, 1).then(() => "Added " + a + " at level 1 with no file access.")).then(done);
@@ -501,7 +561,9 @@ function onAdminPermsAction(issuer: unknown, action: unknown, a: unknown, b: unk
             if (!adminExtension.test(extension) || !mode) return done("A file type looks like .vani");
             return withPerson(a, (name: string) =>
                 db.run("DELETE FROM admin_file_types WHERE username = ? COLLATE NOCASE AND extension = ?", name, extension)
-                    .then(() => db.run("INSERT INTO admin_file_types (username, extension, mode, granted_by) VALUES (?, ?, ?, ?)", name, extension, mode, issuer))
+                    // Not if they have been removed, or deleted their account, since we looked.
+                    .then(() => db.run("INSERT INTO admin_file_types (username, extension, mode, granted_by) SELECT ?, ?, ?, ? " +
+                        "WHERE EXISTS (SELECT 1 FROM admin_users WHERE username = ? COLLATE NOCASE)", name, extension, mode, issuer, name))
                     .then(() => adminApplyFileTypes(name))
                     .then(() => name + " can now " + words(mode) + " " + extension + " files."));
         }
@@ -523,26 +585,24 @@ function onAdminCommandReply(issuer: unknown, text: unknown): void {
 // packet until onPlayerLogin settles; a fire-and-forget `db.query(...).then(...)`
 // returns void, the packet ships immediately, and any addScript that lands
 // afterwards never reaches the client — the admin script silently never loads.
-function onPlayerLogin(pl: ServerPlayer): Promise<void> {
-    return db.query("SELECT COUNT(*) as cnt FROM admin_users").then((rows: DbRow[]) => {
-        // Number() — cnt is typed string | number | null, and a driver that
-        // hands back a string would make a strict `=== 0` silently skip promotion.
-        // A server with configured devAdmins already has its superadmins, so
-        // the first-login promotion is only for servers with nobody at all.
-        if (rows.length > 0 && Number(rows[0].cnt) === 0 && dev.admins.listConfigured().length === 0) {
-            console.log("[AdminCore] No admins exist — auto-promoting " + pl.username);
-            return db.run("INSERT OR IGNORE INTO admin_users (username, created_by, level) VALUES (?, ?, ?)", pl.username, "system", 5)
-                .then(() => {
-                    console.log("[AdminCore] Promotion complete, equipping admin script for " + pl.username);
-                    pl.addScript("_vpkg/admin-console/adminPlayer");
-                });
-        }
-        // Only admins (level 1 and up) get the console — otherwise it runs
-        // (and ships) to every player for nothing.
-        return adminLevel(pl.username).then((level: number) => {
-            if (level > 0) pl.addScript("_vpkg/admin-console/adminPlayer");
-        });
-    });
+//
+// While it waits, it also runs for others who log in, so the statement itself decides
+// who is first. The speed is -1 once the player has left.
+async function onPlayerLogin(pl: ServerPlayer): Promise<void> {
+    const rows = await db.query("SELECT COUNT(*) as cnt FROM admin_users");
+    // Number() — cnt is typed string | number | null, and a driver that
+    // hands back a string would make a strict `=== 0` silently skip promotion.
+    // A server with configured devAdmins already has its superadmins, so
+    // the first-login promotion is only for servers with nobody at all.
+    if (rows.length > 0 && Number(rows[0].cnt) === 0 && dev.admins.listConfigured().length === 0
+        && !adminWithoutRights(pl.username) && pl.speed !== -1) {
+        console.log("[AdminCore] No admins exist, so the first player to log in becomes one");
+        await db.run("INSERT OR IGNORE INTO admin_users (username, created_by, level) SELECT ?, ?, ? " +
+            "WHERE NOT EXISTS (SELECT 1 FROM admin_users)", pl.username, "system", 5);
+    }
+    // Only admins (level 1 and up) get the console — otherwise it runs
+    // (and ships) to every player for nothing.
+    if (await adminLevel(pl.username) > 0) pl.addScript("_vpkg/admin-console/adminPlayer");
 }
 
 // Console chat: only game admins may send, and only connected game admins receive.
@@ -553,7 +613,7 @@ function adminDeliverGameChat(username: string, sender: string, message: string)
             const seen: Record<string, boolean> = {};
             const names = rows.map((row: DbRow) => String(row.username)).concat(dev.admins.listConfigured());
             for (const name of names) {
-                if (seen[name.toLowerCase()]) continue;
+                if (seen[name.toLowerCase()] || adminWithoutRights(name)) continue;
                 seen[name.toLowerCase()] = true;
                 const target = getServerPlayer(name);
                 if (target) target.triggerClient("_vpkg/admin-console/adminPlayer", "adminChatReceive", sender, message);

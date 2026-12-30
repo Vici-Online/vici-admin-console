@@ -26,7 +26,8 @@ function adminHello(): void {
 // --- Levels ---
 
 // Calls use with this player's game admin level, 0 for none. Same rule as the
-// root script: configured devAdmins are 5, otherwise only the table gives one.
+// root script: guests have none, configured devAdmins are 5, otherwise only the
+// table gives one.
 //
 // Not a promise on purpose. This script is shared by every admin and the
 // engine swaps `player` and the script's variables in per call; it restores
@@ -34,6 +35,7 @@ function adminHello(): void {
 // configured admin's level is known at once, so use runs right here, while
 // this player is still the current one.
 function withLevel(use: (level: number) => void): void {
+    if (/^Player-([0-9a-f]{6})?$/i.test(player.username)) return use(0);
     const wanted = player.username.toLowerCase();
     if (dev.admins.listConfigured().some((name: string) => name.toLowerCase() === wanted)) return use(5);
     db.query("SELECT level FROM admin_users WHERE username = ? COLLATE NOCASE", player.username)
